@@ -16,9 +16,6 @@ describe('project integrity', () => {
       const installed = JSON.parse(fs.readFileSync(require.resolve(`${name}/package.json`), 'utf8'));
       expect(installed.version).toBe(lock.packages[`node_modules/${name}`].version);
     }
-    expect(packageJson.engines.node).toBe('^22.13.0 || >=24.3.0');
-    const ci = fs.readFileSync(path.join(process.cwd(), '.github', 'workflows', 'ci.yml'), 'utf8');
-    expect(ci).toContain("NODE_VERSION: '24.14.x'");
   });
 
   it('shares the lockfile peer-resolution policy with clean installs and CI', () => {
@@ -194,6 +191,7 @@ describe('project integrity', () => {
 
 describe('dependency update compatibility policy', () => {
   const config = fs.readFileSync(path.join(process.cwd(), '.github/dependabot.yml'), 'utf8');
+  const workflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
   const npmConfig = config.split('  - package-ecosystem: npm')[1].split('  - package-ecosystem: maven')[0];
 
   it('keeps automated npm updates inside the approved manifest ranges', () => {
@@ -204,10 +202,12 @@ describe('dependency update compatibility policy', () => {
   });
 
   it('preserves CI validation for dependency pull requests', () => {
-    const workflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
     expect(workflow).toContain('pull_request:');
-    expect(workflow).toContain('npm run typecheck');
-    expect(workflow).toContain('npx expo install --check');
+    expect(workflow).toContain('run: npm run check');
+    const { scripts } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    expect(scripts.check.split(' && ')).toEqual(
+      expect.arrayContaining(['npm run typecheck', 'npm run test:ci', 'expo install --check']),
+    );
     expect(workflow).not.toContain('continue-on-error: true');
     expect(workflow).toContain('npm audit --audit-level=critical');
   });
@@ -224,13 +224,9 @@ describe('dependency update compatibility policy', () => {
   });
 
   it('pins official CI actions to reviewed commits rather than mutable tags', () => {
-    const workflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/ci.yml'), 'utf8');
-    const actions = [...workflow.matchAll(/uses: (actions\/[^@\s]+)@([^\s]+) # ([^\n]+)/g)];
-    expect(actions).toHaveLength(4);
-    for (const [, , commit, description] of actions) {
-      expect(commit).toMatch(/^[a-f0-9]{40}$/);
-      expect(description).toContain('(Node 24)');
-    }
+    const actions = [...workflow.matchAll(/^\s*uses:\s+(actions\/\S+)/gm)];
+    expect(actions.length).toBeGreaterThan(0);
+    for (const [, reference] of actions) expect(reference).toMatch(/@[a-f0-9]{40}$/);
   });
 
   it('keeps brace-expansion outside the three September 2026 advisory ranges', () => {

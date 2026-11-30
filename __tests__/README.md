@@ -9,7 +9,7 @@ Các file ở đây không tự chạy cùng app; chúng được chạy bởi J
 | File/nhóm                                                                          | Nội dung                                                                                 |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `clientUtilities.test.ts`                                                          | Số điện thoại, UUID, khóa onboarding, hiển thị trạng thái xác minh tài khoản             |
-| `rescueLifecycle.test.ts`                                                          | Trạng thái ca, hướng dẫn hoàn thành, quyền thao tác, hủy ca và vị trí bản đồ theo ca     |
+| `rescueLifecycle.test.ts`                                                          | Trạng thái ca, thanh tiến trình, dòng sự kiện, quyền thao tác, hủy ca và vị trí bản đồ    |
 | `providerPolicies.test.ts`                                                         | Điều kiện bật/tắt nhận ca, khung giờ làm việc, độ mới và độ chính xác GPS                |
 | `interfaces.test.ts`                                                               | Phân tách trang theo vai trò, duyệt cứu hộ viên, đánh giá/báo cáo, thống kê              |
 | `databaseSchema.test.ts`                                                           | Cấu trúc và bảo mật SQL, lịch sử migration, phạm vi phục vụ và vị trí cửa hàng           |
@@ -34,7 +34,7 @@ Chỉ kiểm tra một nhóm:
 node node_modules/jest/bin/jest.js --runInBand --cacheDirectory=.tmp/jest-map --runTestsByPath __tests__/rescueLifecycle.test.ts
 ```
 
-CI vẫn dùng `npm run test:ci`; không đổi cấu hình Jest để bỏ qua file hay tình huống.
+Chạy riêng toàn bộ Jest bằng `npm run test:ci`. GitHub Actions dùng `npm run check` để chạy cùng các bước định dạng, lint, TypeScript, Jest và kiểm tra Expo như ở máy phát triển.
 
 ## Kết quả test chứng minh được gì?
 
@@ -43,10 +43,5 @@ CI vẫn dùng `npm run test:ci`; không đổi cấu hình Jest để bỏ qua 
   ràng buộc hoặc nối sai thành phần, không chứng minh phân quyền/database/giao diện chạy đúng thực tế.
 - Test bản đồ ở đây không chứng minh server OSRM đang hoạt động. Test backup dùng
   archive/công cụ giả, không chứng minh đã khôi phục PostgreSQL/PostGIS thật.
-- Test backend và integration database nằm trong `backend/src/test`, không bị gộp
-  hoặc xóa trong lần sắp xếp này; vẫn cần môi trường phù hợp để chạy riêng.
-
-Lần gộp này giữ các tình huống nghiệp vụ, chỉ bỏ một test đếm màn hình lặp với kiểm
-tra inventory trong `projectIntegrity.test.ts`. Kiểm tra còn lại giữ ngưỡng tối thiểu
-48 màn hình điều hướng và đối chiếu tài liệu với route hiện tại, không cố định tổng
-số route ở 61. Kiểm tra cùng điều kiện admin tại cùng layout chỉ giữ một chỗ.
+- Test backend nằm trong `backend/src/test`. Các test tích hợp chạy migration, kiểm tra quyền, khóa đồng thời và điều phối bằng PostgreSQL/PostGIS riêng. [Hướng dẫn chạy](../backend/TESTING.md)
+- `operationalScripts.test.ts` đối chiếu từng migration với bộ SQL cài đặt. `DatabaseMigrationIntegrationTest` kiểm tra việc chuyển tài khoản điều phối cũ sang quản trị viên bằng dữ liệu thật trong cơ sở dữ liệu thử nghiệm.

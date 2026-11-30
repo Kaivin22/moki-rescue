@@ -62,7 +62,7 @@ Mobile là client không tin cậy. Các thay đổi nghiệp vụ đi qua Sprin
 
 ## Cài đặt local
 
-Yêu cầu Node `^22.13.0 || >=24.3.0` (CI dùng Node `24.14.x`), npm và JDK 21.
+Yêu cầu Node `^22.13.0 || >=24.3.0`, npm và JDK 21. CI lấy phiên bản Node từ [.nvmrc](./.nvmrc).
 
 Repository đặt `legacy-peer-deps=false` để npm kiểm tra peer dependency. Dùng `npm ci` để cài đúng `package-lock.json` trên máy mới và CI. Khi có xung đột phiên bản, xử lý theo SDK đang dùng rồi kiểm tra Expo, export bundle và kiểm thử thiết bị.
 
