@@ -1,11 +1,82 @@
 import fs from 'node:fs';
 import { communicationApi as api, nextCursor } from '@/src/features/communications/api';
 import { apiRequest } from '@/src/features/rescue/api/client';
+import { customerCaseNotice, isCaseNoticeCandidate } from '@/src/features/rescue/services/customerCaseNotice';
+import type { InboxItem } from '@/src/features/communications/api';
 
 jest.mock('@/src/features/rescue/api/client', () => ({ apiRequest: jest.fn().mockResolvedValue({}) }));
 const request = jest.mocked(apiRequest);
 const read = (path: string) => fs.readFileSync(path, 'utf8');
 beforeEach(() => request.mockClear());
+
+describe('customer case interruption notices', () => {
+  const now = Date.parse('2026-12-01T01:00:00Z');
+  const item: InboxItem = {
+    id: 'notice',
+    kind: 'NO_PROVIDER',
+    title: '',
+    body: '',
+    targetType: 'rescue',
+    targetId: 'case',
+    readAt: null,
+    createdAt: new Date(now).toISOString(),
+  };
+  const current: Parameters<typeof customerCaseNotice>[1] = {
+    id: 'case',
+    status: 'no_provider',
+    cancellationStage: null,
+    routingStatus: 'pending',
+    events: [{ fromStatus: 'searching', toStatus: 'no_provider', createdAt: item.createdAt }],
+  };
+  it('explains an expired search without claiming that the case was cancelled', () => {
+    expect(customerCaseNotice(item, current)?.type).toBe('search_ended');
+    expect(customerCaseNotice(item, { ...current, routingStatus: 'unavailable' })?.routingUnavailable).toBe(
+      true,
+    );
+  });
+  it('only treats an operational cancellation as an administrator cancellation', () => {
+    const cancelled = { ...item, kind: 'REQUEST_CANCELLED' };
+    expect(
+      customerCaseNotice(cancelled, {
+        ...current,
+        status: 'cancelled',
+        cancellationStage: 'operational',
+        events: [],
+      })?.type,
+    ).toBe('admin_cancelled');
+    expect(
+      customerCaseNotice(cancelled, {
+        ...current,
+        status: 'cancelled',
+        cancellationStage: 'pre_dispatch',
+        events: [],
+      }),
+    ).toBeNull();
+  });
+  it('does not show a stale timeout after a new search, assignment or completion', () => {
+    for (const status of ['searching', 'assigned', 'completed'] as const) {
+      expect(customerCaseNotice(item, { ...current, status })).toBeNull();
+    }
+    expect(
+      customerCaseNotice(item, {
+        ...current,
+        events: [{ ...current.events[0], createdAt: new Date(now + 120000).toISOString() }],
+      }),
+    ).toBeNull();
+  });
+  it('ignores unrelated request identities and notification types', () => {
+    expect(customerCaseNotice(item, { ...current, id: 'another-case' })).toBeNull();
+    expect(isCaseNoticeCandidate({ ...item, kind: 'STATUS_CHANGED' }, [], now)).toBe(false);
+    expect(isCaseNoticeCandidate({ ...item, targetType: 'announcement' }, [], now)).toBe(false);
+  });
+  it('does not repeat acknowledged or read notices, or replay old history', () => {
+    expect(isCaseNoticeCandidate(item, [], now)).toBe(true);
+    expect(isCaseNoticeCandidate(item, ['notice'], now)).toBe(false);
+    expect(isCaseNoticeCandidate({ ...item, readAt: item.createdAt }, [], now)).toBe(false);
+    expect(isCaseNoticeCandidate(item, [], now + 25 * 3600000)).toBe(false);
+    expect(isCaseNoticeCandidate({ ...item, createdAt: 'invalid' }, [], now)).toBe(false);
+  });
+});
 
 describe('communications API client', () => {
   it('passes both pagination coordinates and the unread filter', async () => {

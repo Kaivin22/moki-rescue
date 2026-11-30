@@ -9,6 +9,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/src/constants/colors';
+import { CustomerCaseNotice } from '@/src/features/rescue/components/CustomerCaseNotice';
 import { ReduceMotionProvider, useReduceMotion } from '@/src/hooks/useReduceMotion';
 import { supabase } from '@/src/services/supabase';
 import { useAuthStore } from '@/src/stores/authStore';
@@ -180,6 +181,7 @@ export default function RootLayout() {
               <AuthBootstrap>
                 <AppErrorBoundary>
                   <AppNavigator />
+                  <CustomerCaseNotice />
                 </AppErrorBoundary>
               </AuthBootstrap>
             </DispatchSupportProvider>
