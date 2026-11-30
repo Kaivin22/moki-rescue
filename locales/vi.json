@@ -2,8 +2,8 @@
   "ios": {
     "CFBundleDisplayName": "Moki Rescue",
     "NSLocationWhenInUseUsageDescription": "Moki Rescue dùng vị trí để chọn điểm cứu hộ hoặc khi cứu hộ viên chọn xuất phát từ vị trí hiện tại.",
-    "NSLocationAlwaysAndWhenInUseUsageDescription": "Moki Rescue không sử dụng vị trí trong nền.",
-    "NSLocationAlwaysUsageDescription": "Moki Rescue không sử dụng vị trí trong nền."
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Moki Rescue chia sẻ vị trí của cứu hộ viên với khách trong lúc đang đến điểm cứu hộ.",
+    "NSLocationAlwaysUsageDescription": "Moki Rescue chia sẻ vị trí của cứu hộ viên với khách trong lúc đang đến điểm cứu hộ."
   },
   "android": {
     "app_name": "Moki Rescue"

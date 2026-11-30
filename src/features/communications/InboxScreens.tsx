@@ -79,6 +79,7 @@ export function InboxScreen() {
   const en = useI18n((state) => state.language === 'en');
   const userId = useAuthStore((state) => state.user?.id);
   const [unread, setUnread] = useState(false);
+  const [showActions, setShowActions] = useState(false);
   const live = useLiveScreen();
   const query = useInfiniteQuery({
     queryKey: ['communication', userId, 'inbox', unread],
@@ -110,17 +111,28 @@ export function InboxScreen() {
             onPress={() => setUnread(value)}
           />
         ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={en ? 'Notification options' : 'Tùy chọn thông báo'}
+          accessibilityState={{ expanded: showActions }}
+          onPress={() => setShowActions((value) => !value)}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="ellipsis-horizontal" size={24} color={Colors.textPrimary} />
+        </Pressable>
       </View>
       <QueryState query={query} empty={!items.length} />
-      <ConfirmAction
-        title={en ? 'Delete all notifications' : 'Xóa tất cả thông báo'}
-        message={
-          en
-            ? 'Delete your entire inbox, including notifications on other pages?'
-            : 'Xóa toàn bộ thông báo của bạn, kể cả những trang chưa tải?'
-        }
-        onConfirm={() => remove()}
-      />
+      {showActions && items.length > 0 ? (
+        <ConfirmAction
+          title={en ? 'Delete all notifications' : 'Xóa tất cả thông báo'}
+          message={
+            en
+              ? 'Delete your entire inbox, including notifications on other pages?'
+              : 'Xóa toàn bộ thông báo của bạn, kể cả những trang chưa tải?'
+          }
+          onConfirm={() => remove()}
+        />
+      ) : null}
       {items.map((item) => (
         <View key={item.id}>
           <Pressable
@@ -138,13 +150,6 @@ export function InboxScreen() {
             </Text>
             <Text style={s.body}>{dateText(item.createdAt, en)}</Text>
           </Pressable>
-          <ConfirmAction
-            title={en ? 'Delete notification' : 'Xóa thông báo'}
-            message={
-              en ? `Delete “${item.title}” from your inbox?` : `Xóa “${item.title}” khỏi thông báo của bạn?`
-            }
-            onConfirm={() => remove(item.id)}
-          />
         </View>
       ))}
       <More query={query} />
@@ -227,6 +232,22 @@ function NotificationDetail({ id }: { id: string }) {
                 : 'Đây là thông báo một chiều. Nếu cần trao đổi, mở phiếu riêng tại Trợ giúp.'}
             </Text>
           )}
+          <ConfirmAction
+            title={en ? 'Delete notification' : 'Xóa thông báo'}
+            message={
+              en ? 'Delete this notification from your inbox?' : 'Xóa thông báo này khỏi hộp thư của bạn?'
+            }
+            onConfirm={async () => {
+              await api.deleteNotification(id);
+              await client.cancelQueries({ queryKey: ['communication', userId, 'notification', id] });
+              router.dismissTo('/notifications' as Href);
+              client.removeQueries({ queryKey: ['communication', userId, 'notification', id], exact: true });
+              await Promise.all([
+                client.invalidateQueries({ queryKey: ['communication', userId, 'inbox'] }),
+                client.invalidateQueries({ queryKey: ['communication', userId, 'unread'] }),
+              ]);
+            }}
+          />
         </>
       )}
     </CommunicationPage>

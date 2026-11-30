@@ -2,8 +2,8 @@
   "ios": {
     "CFBundleDisplayName": "Moki Rescue",
     "NSLocationWhenInUseUsageDescription": "Moki Rescue uses location to select a pickup point or when a provider chooses to depart from their current location.",
-    "NSLocationAlwaysAndWhenInUseUsageDescription": "Moki Rescue does not use background location.",
-    "NSLocationAlwaysUsageDescription": "Moki Rescue does not use background location."
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Moki Rescue shares the provider's location with their customer while travelling to the pickup.",
+    "NSLocationAlwaysUsageDescription": "Moki Rescue shares the provider's location with their customer while travelling to the pickup."
   },
   "android": {
     "app_name": "Moki Rescue"

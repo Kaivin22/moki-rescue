@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
@@ -16,16 +16,17 @@ const hours = String(Constants.expoConfig?.extra?.supportHours ?? '').trim();
 
 const COPY = {
   vi: {
-    entry: 'Gọi hỗ trợ',
-    close: 'Quay lại',
-    title: 'Liên hệ điều phối',
+    entry: 'Liên hệ quản trị viên',
+    close: 'Đóng',
+    title: 'Liên hệ quản trị viên',
+    purpose: 'Hỗ trợ sự cố ứng dụng hoặc vấn đề trong ca cứu hộ.',
     connectionTitle: 'Chưa kết nối được',
-    connectionBody: 'Nếu điện thoại còn sóng thoại, bạn có thể gọi điều phối dù không có Internet.',
-    hotline: 'Số trực điều phối',
+    connectionBody: 'Nếu còn sóng điện thoại, bạn có thể gọi quản trị viên khi không có Internet.',
+    hotline: 'Số điện thoại hỗ trợ',
     hours: 'Giờ trực (giờ Việt Nam)',
     unknownHours: 'Chưa công bố giờ trực.',
-    unconfigured: 'Bản app này chưa có số trực điều phối.',
-    call: 'Gọi điều phối',
+    unconfigured: 'Chưa thiết lập số điện thoại quản trị viên.',
+    call: 'Gọi quản trị viên',
     callFailed: 'Không mở được ứng dụng Điện thoại. Hãy nhập số trên vào trình gọi điện.',
     prepare:
       'Khi gọi, cho biết tên đường hoặc mốc gần bạn và sự cố của xe. Nếu đã gửi yêu cầu, hãy báo người trực để họ kiểm tra trước khi tìm đội khác.',
@@ -34,16 +35,17 @@ const COPY = {
       'Bạn có thể gọi tiệm sửa xe hoặc dịch vụ kéo xe qua số đã lưu. Chỉ chờ tại điểm hẹn khi có người xác nhận sẽ đến.',
   },
   en: {
-    entry: 'Call for help',
-    close: 'Go back',
-    title: 'Contact dispatch',
+    entry: 'Contact administrator',
+    close: 'Close',
+    title: 'Contact administrator',
+    purpose: 'Help with app problems or issues during a rescue.',
     connectionTitle: 'Could not connect',
-    connectionBody: 'If your phone has voice service, you can call dispatch without internet access.',
-    hotline: 'Dispatch hotline',
+    connectionBody: 'If your phone has voice service, you can call an administrator without internet access.',
+    hotline: 'Support phone number',
     hours: 'Hours (Vietnam time)',
     unknownHours: 'Dispatch hours have not been published.',
-    unconfigured: 'This app build has no dispatch hotline configured.',
-    call: 'Call dispatch',
+    unconfigured: 'No administrator phone number has been configured.',
+    call: 'Call administrator',
     callFailed: 'Could not open the Phone app. Open your dialer and enter the number above.',
     prepare:
       'Share your street or a nearby landmark and what happened to the bike. If you already sent a request, tell dispatch so they can check before contacting another team.',
@@ -70,7 +72,11 @@ export function DispatchSupportProvider({ children }: { children: ReactNode }) {
         animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={close}
       >
-        {mode ? <DispatchSupportView mode={mode} onClose={close} /> : null}
+        {mode ? (
+          <SafeAreaProvider>
+            <DispatchSupportView mode={mode} onClose={close} />
+          </SafeAreaProvider>
+        ) : null}
       </Modal>
     </OpenDispatchSupport.Provider>
   );
@@ -107,21 +113,23 @@ function DispatchSupportView({ mode, onClose }: { mode: SupportMode; onClose: ()
   };
 
   return (
-    <SafeAreaView style={styles.screen} accessibilityViewIsModal>
+    <SafeAreaView style={styles.screen} accessibilityViewIsModal onAccessibilityEscape={onClose}>
       <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.headerTitle}>
+          {c.title}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={c.close}
           onPress={onClose}
-          style={styles.back}
+          style={styles.close}
         >
-          <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="close" size={20} color={Colors.primary} />
+          <Text style={styles.closeLabel}>{c.close}</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>
-          {c.title}
-        </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <Text style={styles.body}>{c.purpose}</Text>
         {mode === 'connection' && (
           <View style={styles.connection}>
             <Text accessibilityRole="header" style={styles.section}>
@@ -165,16 +173,31 @@ function DispatchSupportView({ mode, onClose }: { mode: SupportMode; onClose: ()
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    flexShrink: 0,
+    backgroundColor: Colors.cardBg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+  },
+  close: {
+    minWidth: 88,
+    minHeight: 48,
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.cardBg,
+    backgroundColor: Colors.surface,
   },
+  closeLabel: { ...Typography.bodyBold, color: Colors.primary },
   headerTitle: { ...Typography.h3, flex: 1, color: Colors.textPrimary },
+  scroll: { flex: 1 },
   content: { padding: Spacing.md, gap: Spacing.md },
   card: { padding: Spacing.md, gap: Spacing.sm, borderRadius: Radius.xl, backgroundColor: Colors.cardBg },
   connection: { padding: Spacing.md, gap: Spacing.sm, borderRadius: Radius.xl, backgroundColor: Colors.sky },

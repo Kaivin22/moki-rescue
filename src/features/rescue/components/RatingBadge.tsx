@@ -6,28 +6,24 @@ import { useCopy, useI18n } from '@/src/i18n';
 import type { RatingSummary } from '@/src/types/rescue';
 
 const COPY = {
-  vi: { newProvider: 'Mới trên Moki Rescue', reviews: 'lượt đánh giá' },
-  en: { newProvider: 'New on Moki Rescue', reviews: 'reviews' },
+  vi: { reviews: 'lượt đánh giá' },
+  en: { reviews: 'reviews' },
 } as const;
 
 export function RatingBadge({ rating, label, compact = false }: RatingBadgeProps) {
   const c = useCopy(COPY);
   const language = useI18n((state) => state.language);
   const hasRating = rating.average != null && rating.count > 0;
-  const value = hasRating
-    ? `${rating.average!.toLocaleString(language === 'en' ? 'en-US' : 'vi-VN', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2,
-      })} · ${rating.count} ${c.reviews}`
-    : c.newProvider;
+  if (!hasRating) return null;
+
+  const value = `${rating.average!.toLocaleString(language === 'en' ? 'en-US' : 'vi-VN', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  })} · ${rating.count} ${c.reviews}`;
 
   return (
     <View style={[styles.badge, compact && styles.compact]} accessibilityLabel={`${label}: ${value}`}>
-      <Ionicons
-        name={hasRating ? 'star' : 'star-outline'}
-        size={compact ? 15 : 18}
-        color={hasRating ? Colors.accentDark : Colors.textMuted}
-      />
+      <Ionicons name="star" size={compact ? 15 : 18} color={Colors.accentDark} />
       <View style={styles.textWrap}>
         {!compact ? <Text style={styles.label}>{label}</Text> : null}
         <Text style={[styles.value, compact && styles.compactValue]}>{value}</Text>

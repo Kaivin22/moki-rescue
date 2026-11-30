@@ -198,11 +198,11 @@ export function ProviderAvailabilityCard({ status, teamLabel, canChange, english
           {english ? 'Updating…' : 'Đang cập nhật…'}
         </Text>
       )}
-      {message && (
+      {message ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {message}
         </Text>
-      )}
+      ) : null}
     </View>
   );
 }

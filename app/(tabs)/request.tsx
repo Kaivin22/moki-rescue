@@ -25,7 +25,6 @@ import { DispatchSupportEntry } from '@/src/features/support/DispatchSupport';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { useCreateRequest, useServiceTypes } from '@/src/features/rescue/hooks/useRescueQueries';
 import { useCurrentLocation } from '@/src/features/location/hooks/useCurrentLocation';
-import { emergencyCallUri, EMERGENCY_CONTACTS } from '@/src/features/safety/emergencyContacts';
 import { useCopy } from '@/src/i18n';
 import { useAuthStore } from '@/src/stores/authStore';
 import {
@@ -33,7 +32,7 @@ import {
   getRequestSubmissionKey,
 } from '@/src/features/rescue/services/requestSubmission';
 
-type Step = 0 | 1 | 2;
+type Step = 0 | 1;
 
 const configuredCenterLatitude = String(Constants.expoConfig?.extra?.serviceCenterLatitude ?? '').trim();
 const configuredCenterLongitude = String(Constants.expoConfig?.extra?.serviceCenterLongitude ?? '').trim();
@@ -51,8 +50,6 @@ const DEFAULT_MAP_CENTER =
 
 const COPY = {
   vi: {
-    safetyRequired: 'Hãy trả lời cả hai câu hỏi an toàn.',
-    emergencyRequired: 'Moki Rescue không phải lực lượng cứu nạn. Hãy liên hệ cơ quan khẩn cấp trước.',
     serviceRequired: 'Hãy chọn loại sự cố.',
     locationRequired: 'Hãy lấy hoặc chọn vị trí trên bản đồ.',
     labelRequired: 'Hãy nhập điểm nhận biết gần vị trí của bạn.',
@@ -61,15 +58,7 @@ const COPY = {
     createError: 'Không thể tạo yêu cầu.',
     checkRequest: 'Kiểm tra yêu cầu đã gửi',
     title: 'Gọi cứu hộ',
-    progress: ['An toàn', 'Sự cố', 'Vị trí'],
-    safetyTitle: 'Trước tiên, bạn có an toàn không?',
-    safetyBody: 'Hai câu hỏi này giúp tránh dùng cứu hộ kỹ thuật cho tình huống cần cấp cứu hoặc cứu nạn.',
-    injury: 'Có người bị thương không?',
-    hazard: 'Có cháy, rò rỉ nhiên liệu hoặc nguy cơ tai nạn tiếp diễn không?',
-    stop: 'Dừng yêu cầu cứu hộ kỹ thuật',
-    stopBody:
-      'Di chuyển đến nơi an toàn nếu có thể và gọi đúng lực lượng. Ứng dụng không tự thực hiện cuộc gọi.',
-    call: 'Gọi',
+    progress: ['Sự cố', 'Vị trí'],
     issueTitle: 'Xe của bạn gặp vấn đề gì?',
     issueBody: 'Chọn sự cố của xe máy xăng để hệ thống tìm đội có năng lực phù hợp.',
     scope: 'Hiện chỉ hỗ trợ xe máy xăng. Xe máy điện chưa nằm trong phạm vi phục vụ, kể cả vận chuyển.',
@@ -105,12 +94,8 @@ const COPY = {
     safe: 'Tôi đã đưa bản thân và xe ra khỏi làn xe chạy hoặc vị trí nguy hiểm.',
     next: 'Tiếp theo',
     submit: 'Tìm đội cứu hộ',
-    yes: 'Có',
-    no: 'Không',
   },
   en: {
-    safetyRequired: 'Answer both safety questions.',
-    emergencyRequired: 'Moki Rescue is not an emergency response service. Contact emergency services first.',
     serviceRequired: 'Select an issue type.',
     locationRequired: 'Get or select a location on the map.',
     labelRequired: 'Enter a nearby landmark.',
@@ -119,15 +104,7 @@ const COPY = {
     createError: 'Could not create the request.',
     checkRequest: 'Check submitted requests',
     title: 'Request rescue',
-    progress: ['Safety', 'Issue', 'Location'],
-    safetyTitle: 'First, are you safe?',
-    safetyBody: 'These questions keep technical rescue from being used for emergencies.',
-    injury: 'Is anyone injured?',
-    hazard: 'Is there fire, leaking fuel, or continuing crash risk?',
-    stop: 'Stop the technical rescue request',
-    stopBody:
-      'Move somewhere safe if possible and call the appropriate service. The app never calls automatically.',
-    call: 'Call',
+    progress: ['Issue', 'Location'],
     issueTitle: 'What is wrong with the motorcycle?',
     issueBody: 'Select the gasoline motorcycle issue so the system can find a capable team.',
     scope:
@@ -164,8 +141,6 @@ const COPY = {
     safe: 'I moved myself and the motorcycle out of the traffic lane or dangerous position.',
     next: 'Continue',
     submit: 'Find rescue team',
-    yes: 'Yes',
-    no: 'No',
   },
 } as const;
 
@@ -186,8 +161,6 @@ function CustomerRequestForm() {
   const [serviceCode, setServiceCode] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [note, setNote] = useState('');
-  const [hasInjury, setHasInjury] = useState<boolean | null>(null);
-  const [hasImmediateHazard, setHasImmediateHazard] = useState<boolean | null>(null);
   const [safe, setSafe] = useState(false);
   const [mapTarget, setMapTarget] = useState<'pickup' | 'destination'>('pickup');
   const [destinationNote, setDestinationNote] = useState('');
@@ -216,16 +189,10 @@ function CustomerRequestForm() {
     if (step > 0) setStep((step - 1) as Step);
     else router.replace('/(tabs)');
   };
-  const nextFromSafety = () => {
-    if (hasInjury === null || hasImmediateHazard === null) return setError(c.safetyRequired);
-    if (hasInjury || hasImmediateHazard) return setError(c.emergencyRequired);
-    setError(null);
-    setStep(1);
-  };
   const nextFromIssue = () => {
     if (!serviceCode) return setError(c.serviceRequired);
     setError(null);
-    setStep(2);
+    setStep(1);
   };
   const selectPickup = (latitude: number, longitude: number) => {
     const target = mapTarget === 'destination' && needsDestination ? destination : location;
@@ -293,31 +260,6 @@ function CustomerRequestForm() {
         <Progress step={step} labels={c.progress} />
         {step === 0 ? (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <Text style={styles.title}>{c.safetyTitle}</Text>
-            <Text style={styles.subtitle}>{c.safetyBody}</Text>
-            <Text style={styles.subtitle}>{c.scope}</Text>
-            <SafetyQuestion
-              label={c.injury}
-              value={hasInjury}
-              onChange={setHasInjury}
-              yes={c.yes}
-              no={c.no}
-            />
-            <SafetyQuestion
-              label={c.hazard}
-              value={hasImmediateHazard}
-              onChange={setHasImmediateHazard}
-              yes={c.yes}
-              no={c.no}
-            />
-            {hasInjury || hasImmediateHazard ? <EmergencyCard copy={c} /> : null}
-            <InlineError value={error} />
-            <AppButton title={c.next} onPress={nextFromSafety} />
-          </ScrollView>
-        ) : null}
-
-        {step === 1 ? (
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>{c.issueTitle}</Text>
             <Text style={styles.subtitle}>{c.issueBody}</Text>
             <Text style={styles.subtitle}>{c.scope}</Text>
@@ -374,7 +316,7 @@ function CustomerRequestForm() {
           </ScrollView>
         ) : null}
 
-        {step === 2 ? (
+        {step === 1 ? (
           <View
             style={styles.locationLayout}
             onLayout={(event) => setLocationHeight(event.nativeEvent.layout.height)}
@@ -596,7 +538,7 @@ function Progress({ step, labels }: { step: Step; labels: readonly string[] }) {
     <View
       style={styles.progress}
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 1, max: 3, now: step + 1 }}
+      accessibilityValue={{ min: 1, max: labels.length, now: step + 1 }}
     >
       {labels.map((label, index) => (
         <View key={label} style={styles.progressItem}>
@@ -622,66 +564,6 @@ function InlineError({ value }: { value: string | null }) {
       {value}
     </Text>
   ) : null;
-}
-
-function EmergencyCard({ copy }: { copy: { stop: string; stopBody: string; call: string } }) {
-  return (
-    <View style={styles.emergencyCard} accessibilityRole="alert">
-      <Text style={styles.emergencyTitle}>{copy.stop}</Text>
-      <Text style={styles.emergencyBody}>{copy.stopBody}</Text>
-      <View style={styles.emergencyButtons}>
-        {EMERGENCY_CONTACTS.map((contact) => (
-          <Pressable
-            key={contact.number}
-            accessibilityRole="button"
-            accessibilityLabel={`${copy.call} ${contact.number}`}
-            style={styles.emergencyButton}
-            onPress={() => void Linking.openURL(emergencyCallUri(contact.number))}
-          >
-            <Text style={styles.emergencyButtonText}>
-              {copy.call} {contact.number}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function SafetyQuestion({
-  label,
-  value,
-  onChange,
-  yes,
-  no,
-}: {
-  label: string;
-  value: boolean | null;
-  onChange: (value: boolean) => void;
-  yes: string;
-  no: string;
-}) {
-  return (
-    <View style={styles.safetyQuestion}>
-      <Text style={styles.safetyQuestionText}>{label}</Text>
-      <View style={styles.answerRow} accessibilityRole="radiogroup">
-        {([true, false] as const).map((answer) => (
-          <Pressable
-            key={String(answer)}
-            onPress={() => onChange(answer)}
-            accessibilityRole="radio"
-            accessibilityLabel={`${label}: ${answer ? yes : no}`}
-            accessibilityState={{ checked: value === answer }}
-            style={[styles.answer, value === answer && styles.answerSelected]}
-          >
-            <Text style={[styles.answerText, value === answer && styles.answerTextSelected]}>
-              {answer ? yes : no}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -799,45 +681,4 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.errorSoft,
   },
   permissionError: { gap: Spacing.sm },
-  safetyQuestion: {
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.cardBg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  safetyQuestionText: { ...Typography.bodyBold, color: Colors.textPrimary },
-  answerRow: { flexDirection: 'row', gap: Spacing.sm },
-  answer: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-  },
-  answerSelected: { backgroundColor: Colors.primary },
-  answerText: { ...Typography.bodyBold, color: Colors.textSecondary },
-  answerTextSelected: { color: Colors.white },
-  emergencyCard: {
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.errorSoft,
-    borderWidth: 1,
-    borderColor: Colors.errorBorder,
-  },
-  emergencyTitle: { ...Typography.bodyBold, color: Colors.error },
-  emergencyBody: { ...Typography.caption, color: Colors.textSecondary },
-  emergencyButtons: { flexDirection: 'row', gap: Spacing.sm },
-  emergencyButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    backgroundColor: Colors.error,
-  },
-  emergencyButtonText: { ...Typography.caption, color: Colors.white, fontFamily: Fonts.bodySemi },
 });
