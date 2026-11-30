@@ -34,6 +34,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class OperatorService {
+    private static final String READY_PROVIDER_SQL = """
+            public.api_provider_receiving_until(pm.user_id, statement_timestamp()) IS NOT NULL
+            AND EXISTS (SELECT 1 FROM public.rescue_teams receiving_team
+              WHERE receiving_team.id = pm.team_id AND receiving_team.status = 'verified'
+                AND public.api_is_in_service_area(receiving_team.base_latitude, receiving_team.base_longitude))
+            AND NOT EXISTS (SELECT 1 FROM public.rescue_requests busy
+              WHERE busy.assigned_provider_id = pm.user_id AND busy.status NOT IN ('completed', 'cancelled'))
+            AND NOT EXISTS (SELECT 1 FROM public.dispatch_offers pending
+              WHERE pending.provider_id = pm.user_id AND pending.status = 'pending' AND pending.expires_at > statement_timestamp())
+            """;
     private record VerificationReadiness(
             String teamName,
             String status,
@@ -81,6 +91,8 @@ public class OperatorService {
                        public.api_is_in_service_area(team.base_latitude, team.base_longitude) AS shop_in_area,
                        (SELECT COUNT(*) FROM public.provider_members pm
                         WHERE pm.team_id = team.id AND pm.status = 'active') AS active_providers,
+                       (SELECT COUNT(*) FROM public.provider_members pm
+                        WHERE pm.team_id = team.id AND (%s)) AS ready_providers,
                        ARRAY(
                          SELECT capability.service_code
                          FROM public.team_capabilities capability
@@ -112,7 +124,7 @@ public class OperatorService {
                   LIMIT 1
                 ) active_alert ON TRUE
                 ORDER BY team.name
-                """, (rs, rowNum) -> {
+                """.formatted(READY_PROVIDER_SQL), (rs, rowNum) -> {
             var ratingAverage = rs.getBigDecimal("average_rating");
             int warningCount = rs.getInt("warning_count");
             UUID alertId = rs.getObject("alert_id", UUID.class);
@@ -134,7 +146,7 @@ public class OperatorService {
                     warningCount,
                     qualityPolicy.recommendsSuspensionReview(warningCount),
                     alert, rs.getObject("base_latitude", Double.class), rs.getObject("base_longitude", Double.class),
-                    rs.getBoolean("shop_in_area"), rs.getString("base_address"));
+                    rs.getBoolean("shop_in_area"), rs.getString("base_address"), rs.getInt("ready_providers"));
         });
     }
 
@@ -579,19 +591,21 @@ public class OperatorService {
     public List<ProviderMemberResponse> providers(Actor actor, UUID teamId) {
         requireAdmin(actor);
         return jdbc.query("""
-                SELECT user_id, display_name, contact_phone_e164, status,
-                       public.api_provider_receiving_until(user_id, statement_timestamp()) IS NOT NULL AS is_available,
+                SELECT pm.user_id, pm.display_name,
+                       contacts.contact_phone AS contact_phone_e164, pm.status,
+                       (%s) AS is_available,
                        rescue_vehicle_label, location_updated_at
-                FROM public.provider_members
+                FROM public.provider_members pm
+                JOIN public.api_operator_provider_contacts(?, ?) contacts ON contacts.user_id = pm.user_id
                 WHERE team_id = ?
                 ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END,
                          display_name, user_id
-                """, (rs, rowNum) -> new ProviderMemberResponse(
+                """.formatted(READY_PROVIDER_SQL), (rs, rowNum) -> new ProviderMemberResponse(
                 rs.getObject("user_id", UUID.class), rs.getString("display_name"),
                 rs.getString("contact_phone_e164"), rs.getString("status"),
                 rs.getBoolean("is_available"), rs.getString("rescue_vehicle_label"),
                 rs.getTimestamp("location_updated_at") == null
-                        ? null : rs.getTimestamp("location_updated_at").toInstant()), teamId);
+                        ? null : rs.getTimestamp("location_updated_at").toInstant()), teamId, actor.id(), teamId);
     }
 
     public void setProviderStatus(Actor actor, UUID teamId, UUID providerId, String nextStatus) {

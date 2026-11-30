@@ -1,9 +1,9 @@
 -- FILE TỰ SINH: node scripts/build-init-sql.cjs; không sửa riêng.
--- CÀI MỚI + KIỂM TRA schema/quyền/RLS đến V21 trong CÙNG transaction.
+-- CÀI MỚI + KIỂM TRA schema/quyền/RLS đến V24 trong CÙNG transaction.
 -- Dán TOÀN BỘ file vào Supabase SQL Editor và Run MỘT LẦN trên public trống.
 -- Kiểm tra thất bại thì transaction không commit; không bỏ qua guard để ép chạy.
 -- Không cần chạy migration backend hoặc file verify riêng.
--- Đã gồm mọi sửa lỗi đến V21 và quyền tạo tài khoản test; không chạy SQL vá lẻ.
+-- Đã gồm mọi sửa lỗi đến V24 và quyền tạo tài khoản test; không chạy SQL vá lẻ.
 -- Không seed demo/reset/Auth settings/mật khẩu; tùy chọn 02_seed_demo_teams.sql sau đó.
 -- Database đang có dữ liệu: KHÔNG chạy lại init; đọc scripts/README.md.
 -- SHA256 tính trên SQL được nhúng, UTF-8 chuẩn hóa CRLF thành LF.
@@ -2602,6 +2602,106 @@ REVOKE ALL ON FUNCTION public.clear_readiness_gps(), public.clear_resolved_offer
   FROM PUBLIC, anon, authenticated, motorescue_api;
 -- END SOURCE: V21__provider_departure_origin.sql
 
+-- BEGIN SOURCE: V22__live_provider_tracking.sql
+-- SHA256: 6b3e2b6d16824c99755dd4c2d9b0ac9b3d87dfdab2b43df8daff8e79a9b12896
+-- One current point per case; road origins and dispatch ranking stay independent.
+CREATE TABLE public.provider_live_locations (
+  request_id UUID PRIMARY KEY REFERENCES public.rescue_requests(id) ON DELETE CASCADE,
+  provider_id UUID NOT NULL REFERENCES public.provider_members(user_id) ON DELETE CASCADE,
+  latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+  accuracy_m DOUBLE PRECISION NOT NULL CHECK (accuracy_m BETWEEN 0 AND 150),
+  recorded_at TIMESTAMPTZ NOT NULL
+);
+ALTER TABLE public.provider_live_locations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.provider_live_locations FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.provider_live_locations TO motorescue_api;
+
+CREATE FUNCTION public.clear_provider_live_location()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.status <> 'en_route'
+     OR OLD.status IS DISTINCT FROM NEW.status
+     OR OLD.assigned_provider_id IS DISTINCT FROM NEW.assigned_provider_id THEN
+    DELETE FROM public.provider_live_locations WHERE request_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.clear_provider_live_location() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER rescue_clear_live_location
+AFTER UPDATE OF status, assigned_provider_id ON public.rescue_requests
+FOR EACH ROW EXECUTE FUNCTION public.clear_provider_live_location();
+-- END SOURCE: V22__live_provider_tracking.sql
+
+-- BEGIN SOURCE: V23__operator_provider_contacts.sql
+-- SHA256: 84ac0eafc5c8af4db5137447cf980061cdad27ee2ed8acd5abdebe4672dff49e
+-- Admin-only contact directory. Mobile database roles cannot read Auth contacts.
+CREATE FUNCTION public.api_operator_provider_contacts(target_team UUID, viewer_id UUID)
+RETURNS TABLE(user_id UUID, contact_phone TEXT)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles p
+                 WHERE p.id = viewer_id AND p.role = 'admin' AND p.is_active) THEN
+    RAISE EXCEPTION 'ADMIN_ROLE_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY
+    SELECT pm.user_id, COALESCE(public.account_contact_phone(pm.user_id), pm.contact_phone_e164)
+    FROM public.provider_members pm WHERE pm.team_id = target_team;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.api_operator_provider_contacts(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.api_operator_provider_contacts(UUID, UUID) TO motorescue_api;
+-- END SOURCE: V23__operator_provider_contacts.sql
+
+-- BEGIN SOURCE: V24__operator_user_management.sql
+-- SHA256: 679edaaffd165bca31c25de036cd26c93fb253fa3af4e0b9093084fcf0288165
+-- Keep case/review references when an administrator removes an app account.
+ALTER TABLE public.profiles ADD COLUMN deleted_at TIMESTAMPTZ;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_deleted_inactive
+  CHECK (deleted_at IS NULL OR NOT is_active);
+
+-- Email/contact details remain private; only the backend can invoke this directory.
+CREATE FUNCTION public.api_operator_users(viewer_id UUID)
+RETURNS TABLE(user_id UUID, display_name TEXT, email TEXT, contact_phone TEXT,
+  role TEXT, locale TEXT, account_active BOOLEAN, member_status TEXT,
+  team_id UUID, team_name TEXT, team_status TEXT, vehicle_label TEXT,
+  created_at TIMESTAMPTZ, last_sign_in_at TIMESTAMPTZ, version TEXT)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles p
+      WHERE p.id = viewer_id AND p.role = 'admin' AND p.is_active) THEN
+    RAISE EXCEPTION 'ADMIN_ROLE_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY SELECT p.id, p.display_name, u.email::TEXT,
+    COALESCE(public.account_contact_phone(p.id), pm.contact_phone_e164),
+    p.role, p.locale, p.is_active,
+    CASE WHEN p.role = 'customer' THEN 'active' ELSE COALESCE(pm.status, 'unassigned') END,
+    pm.team_id, t.name, t.status, pm.rescue_vehicle_label,
+    p.created_at, u.last_sign_in_at,
+    md5(p.updated_at::TEXT || COALESCE(u.updated_at::TEXT, '') || COALESCE(pm.updated_at::TEXT, ''))
+  FROM public.profiles p JOIN auth.users u ON u.id = p.id
+  LEFT JOIN public.provider_members pm ON pm.user_id = p.id
+  LEFT JOIN public.rescue_teams t ON t.id = pm.team_id
+  WHERE p.role IN ('customer', 'provider') AND p.deleted_at IS NULL AND u.deleted_at IS NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.api_operator_users(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.api_operator_users(UUID) TO motorescue_api;
+
+-- Profile field grants are column-specific; do not give the runtime Auth table access.
+GRANT UPDATE (display_name, locale, deleted_at) ON public.profiles TO motorescue_api;
+
+-- Do not let a previously issued JWT keep using the API after Auth soft deletion,
+-- including the rare case where a remote Auth write succeeded but DB commit failed.
+CREATE FUNCTION public.api_account_enabled(account_id UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.profiles p JOIN auth.users u ON u.id = p.id
+    WHERE p.id = account_id AND p.is_active AND p.deleted_at IS NULL AND u.deleted_at IS NULL);
+$$;
+REVOKE ALL ON FUNCTION public.api_account_enabled(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.api_account_enabled(UUID) TO motorescue_api;
+-- END SOURCE: V24__operator_user_management.sql
+
 -- BEGIN TEST SETUP PERMISSIONS
 -- Explicit grants survive a reset of public and do not rely on Supabase defaults.
 -- Never grant these privileges to anon/authenticated or expose the server key in the app.
@@ -2664,6 +2764,21 @@ DECLARE
   table_name TEXT;
   missing_tables TEXT[] := ARRAY[]::TEXT[];
 BEGIN
+  IF to_regprocedure('public.api_operator_users(uuid)') IS NULL
+    OR to_regprocedure('public.api_account_enabled(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'USER_MANAGEMENT_MIGRATION_REQUIRED';
+  END IF;
+  IF NOT has_function_privilege('motorescue_api','public.api_operator_users(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.api_operator_users(uuid)','EXECUTE')
+    OR has_function_privilege('anon','public.api_operator_users(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'USER_DIRECTORY_PERMISSIONS_INVALID';
+  END IF;
+  IF to_regprocedure('public.api_operator_provider_contacts(uuid,uuid)') IS NULL
+    OR NOT has_function_privilege('motorescue_api','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('anon','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'ADMIN_CONTACT_DIRECTORY_PERMISSIONS_INVALID';
+  END IF;
   FOREACH table_name IN ARRAY ARRAY[
     'profiles', 'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
     'service_types', 'service_zones', 'provider_members', 'team_capabilities',
@@ -2673,7 +2788,8 @@ BEGIN
     'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
     'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
     'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
-    'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history'
+    'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
+    'provider_live_locations'
   ] LOOP
     IF to_regclass('public.' || table_name) IS NULL THEN
       missing_tables := array_append(missing_tables, table_name);
@@ -2693,6 +2809,7 @@ BEGIN
   SELECT string_agg(required.table_name || '.' || required.column_name, ', ' ORDER BY 1)
   INTO missing_columns
   FROM (VALUES
+    ('profiles', 'deleted_at'),
     ('rescue_teams', 'partner_reference'),
     ('rescue_teams', 'verified_by'),
     ('rescue_teams', 'verified_at'),
@@ -2839,7 +2956,8 @@ BEGIN
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
       'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
-      'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history'
+      'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
+      'provider_live_locations'
     )
     AND NOT c.relrowsecurity;
 
@@ -2922,7 +3040,7 @@ BEGIN
       'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
       'service_types', 'service_zones', 'provider_members', 'team_capabilities', 'rescue_requests',
       'dispatch_offers', 'quotes', 'request_status_events', 'case_attention_flags',
-      'request_feedback_events', 'provider_location_checkpoints', 'reviews', 'incident_reports',
+      'request_feedback_events', 'provider_location_checkpoints', 'provider_live_locations', 'reviews', 'incident_reports',
       'team_quality_alerts', 'push_devices', 'push_delivery_receipts',
       'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows', 'provider_dispatch_stats'
     )
@@ -2948,7 +3066,7 @@ BEGIN
       'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
       'service_types', 'service_zones', 'provider_members', 'team_capabilities',
       'rescue_requests', 'dispatch_offers', 'quotes', 'request_status_events',
-      'case_attention_flags', 'request_feedback_events', 'provider_location_checkpoints',
+      'case_attention_flags', 'request_feedback_events', 'provider_location_checkpoints', 'provider_live_locations',
       'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats'
@@ -3472,4 +3590,4 @@ END $$;
 
 COMMIT;
 
-SELECT 'Database initialized through V21; schema/security checks passed. Optional: 02_seed_demo_teams.sql' AS result;
+SELECT 'Database initialized through V24; schema/security checks passed. Optional: 02_seed_demo_teams.sql' AS result;

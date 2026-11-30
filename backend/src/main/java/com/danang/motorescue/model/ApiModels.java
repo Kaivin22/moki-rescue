@@ -281,7 +281,7 @@ public final class ApiModels {
             int qualityWarningCount,
             boolean suspensionReviewRecommended,
             QualityAlertSummary activeQualityAlert,
-            Double baseLatitude, Double baseLongitude, boolean shopInServiceArea, String baseAddress) {}
+            Double baseLatitude, Double baseLongitude, boolean shopInServiceArea, String baseAddress, int readyProviders) {}
 
     public record QualityAlertActionRequest(@NotBlank @Size(min = 5, max = 500) String note) {}
 

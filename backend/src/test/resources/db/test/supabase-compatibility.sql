@@ -28,6 +28,10 @@ $$;
 CREATE TABLE auth.users (
   id UUID PRIMARY KEY,
   phone TEXT,
+  email TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_sign_in_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ,
   raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 

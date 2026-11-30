@@ -35,6 +35,12 @@ public class HealthController {
                       AND to_regclass('public.support_messages') IS NOT NULL
                       AND to_regclass('public.announcements') IS NOT NULL
                       AND to_regclass('public.team_working_hours') IS NOT NULL
+                      AND to_regclass('public.provider_live_locations') IS NOT NULL
+                      AND NOT EXISTS (
+                        SELECT 1 FROM (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(privilege)
+                        WHERE NOT COALESCE(has_table_privilege(current_user,
+                          to_regclass('public.provider_live_locations'), p.privilege), FALSE)
+                      )
                       AND NOT EXISTS (
                         SELECT 1 FROM (VALUES ('shop_applications'), ('team_representatives'), ('team_invitations')) t(name)
                         CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE')) p(privilege)
@@ -59,7 +65,10 @@ public class HealthController {
                         SELECT 1 FROM (VALUES
                           ('public.api_team_receiving_until(uuid,timestamp with time zone)'),
                           ('public.api_provider_receiving_until(uuid,timestamp with time zone)'),
-                          ('public.api_offer_is_receivable(uuid,timestamp with time zone)')
+                          ('public.api_offer_is_receivable(uuid,timestamp with time zone)'),
+                            ('public.api_operator_provider_contacts(uuid,uuid)'),
+                            ('public.api_operator_users(uuid)'),
+                            ('public.api_account_enabled(uuid)')
                         ) required(signature)
                         WHERE to_regprocedure(signature) IS NULL
                           OR NOT has_function_privilege(current_user, to_regprocedure(signature), 'EXECUTE')

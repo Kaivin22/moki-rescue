@@ -8,6 +8,21 @@ DECLARE
   table_name TEXT;
   missing_tables TEXT[] := ARRAY[]::TEXT[];
 BEGIN
+  IF to_regprocedure('public.api_operator_users(uuid)') IS NULL
+    OR to_regprocedure('public.api_account_enabled(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'USER_MANAGEMENT_MIGRATION_REQUIRED';
+  END IF;
+  IF NOT has_function_privilege('motorescue_api','public.api_operator_users(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.api_operator_users(uuid)','EXECUTE')
+    OR has_function_privilege('anon','public.api_operator_users(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'USER_DIRECTORY_PERMISSIONS_INVALID';
+  END IF;
+  IF to_regprocedure('public.api_operator_provider_contacts(uuid,uuid)') IS NULL
+    OR NOT has_function_privilege('motorescue_api','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('anon','public.api_operator_provider_contacts(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'ADMIN_CONTACT_DIRECTORY_PERMISSIONS_INVALID';
+  END IF;
   FOREACH table_name IN ARRAY ARRAY[
     'profiles', 'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
     'service_types', 'service_zones', 'provider_members', 'team_capabilities',
@@ -17,7 +32,8 @@ BEGIN
     'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
     'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
     'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
-    'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history'
+    'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
+    'provider_live_locations'
   ] LOOP
     IF to_regclass('public.' || table_name) IS NULL THEN
       missing_tables := array_append(missing_tables, table_name);
@@ -37,6 +53,7 @@ BEGIN
   SELECT string_agg(required.table_name || '.' || required.column_name, ', ' ORDER BY 1)
   INTO missing_columns
   FROM (VALUES
+    ('profiles', 'deleted_at'),
     ('rescue_teams', 'partner_reference'),
     ('rescue_teams', 'verified_by'),
     ('rescue_teams', 'verified_at'),
@@ -183,7 +200,8 @@ BEGIN
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
       'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
-      'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history'
+      'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
+      'provider_live_locations'
     )
     AND NOT c.relrowsecurity;
 
@@ -266,7 +284,7 @@ BEGIN
       'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
       'service_types', 'service_zones', 'provider_members', 'team_capabilities', 'rescue_requests',
       'dispatch_offers', 'quotes', 'request_status_events', 'case_attention_flags',
-      'request_feedback_events', 'provider_location_checkpoints', 'reviews', 'incident_reports',
+      'request_feedback_events', 'provider_location_checkpoints', 'provider_live_locations', 'reviews', 'incident_reports',
       'team_quality_alerts', 'push_devices', 'push_delivery_receipts',
       'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows', 'provider_dispatch_stats'
     )
@@ -292,7 +310,7 @@ BEGIN
       'rescue_teams', 'team_verification_requirements', 'team_verification_checks',
       'service_types', 'service_zones', 'provider_members', 'team_capabilities',
       'rescue_requests', 'dispatch_offers', 'quotes', 'request_status_events',
-      'case_attention_flags', 'request_feedback_events', 'provider_location_checkpoints',
+      'case_attention_flags', 'request_feedback_events', 'provider_location_checkpoints', 'provider_live_locations',
       'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats'

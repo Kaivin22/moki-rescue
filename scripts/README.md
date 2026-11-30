@@ -8,12 +8,12 @@ không tự cài PostgreSQL/PostGIS, reset database hoặc chuyển app sang má
 
 | Thứ tự | File                     | Công dụng                                                    |
 | ------ | ------------------------ | ------------------------------------------------------------ |
-| 1      | `01_init_database.sql`   | Tạo schema đến V21, cấp quyền, kiểm tra bảo mật trước COMMIT |
+| 1      | `01_init_database.sql`   | Tạo schema đến V24, cấp quyền, kiểm tra bảo mật trước COMMIT |
 | 2      | `02_seed_demo_teams.sql` | Tùy chọn: 12 cửa hàng mô phỏng, không phải 12 tài khoản      |
 
-**Không chạy lại các file B1–V21 riêng lẻ** sau file 01. Migration backend là nguồn
+**Không chạy lại các file B1–V24 riêng lẻ** sau file 01. Migration backend là nguồn
 để sinh bộ cài và giữ lịch sử Flyway, không phải bộ SQL thứ hai phải chạy.
-File 01 gồm 35 bảng, thông báo/hỗ trợ, lịch sử ẩn theo tài khoản, địa chỉ cửa hàng, phạm vi xe máy xăng,
+File 01 gồm 36 bảng, thông báo/hỗ trợ, vị trí trực tuyến theo ca, lịch sử ẩn theo tài khoản, địa chỉ cửa hàng, phạm vi xe máy xăng,
 quyền tạo tài khoản demo và kiểm tra schema/RLS; không cần file verify riêng.
 
 ## Chạy lại từ đầu trên project test
@@ -27,7 +27,7 @@ quyền tạo tài khoản demo và kiểm tra schema/RLS; không cần file ver
    Chỉ khôi phục được từ backup; không dùng production/project chung.
    Auth users và mật khẩu database được giữ; hồ sơ/quyền app cần thiết lập lại.
 3. Chạy TOÀN BỘ `01_init_database.sql` một lần bằng chủ schema trong SQL Editor.
-   Thành công: `Database initialized through V21; schema/security checks passed...`.
+   Thành công: `Database initialized through V24; schema/security checks passed...`.
 4. Muốn thêm 12 cửa hàng mẫu: đổi `deployment_environment` trong `02_seed_demo_teams.sql`
    thành `staging` trong bản chạy rồi chạy toàn bộ. Có thể bỏ qua nếu chỉ cần 3 cửa hàng
    của bộ tài khoản kiểm thử bên dưới.
@@ -161,4 +161,10 @@ Supabase Dashboard → Authentication → Sign In / Providers: bật Email và t
 
 Nút quên mật khẩu gửi email thật và phụ thuộc cấu hình gửi mail/hạn mức Supabase; tắt Confirm email không tắt chức năng email đặt lại mật khẩu. Mở liên kết trên cùng thiết bị/trình duyệt đã yêu cầu để hoàn tất PKCE.
 
-Với database quản lý bằng SQL Editor đã ở V20, chạy một lần [V21__provider_departure_origin.sql](../backend/src/main/resources/db/migration/V21__provider_departure_origin.sql) trước khi khởi động backend mới. Database mới đã có V21 trong file 01.
+Với database quản lý bằng SQL Editor đã ở V21, chạy một lần [V22__live_provider_tracking.sql](../backend/src/main/resources/db/migration/V22__live_provider_tracking.sql) trước khi khởi động backend mới. Database mới đã có V22 trong file 01.
+
+V22 lưu một điểm GPS mới nhất cho mỗi ca. Backend chỉ nhận điểm từ người được giao khi ca đang `en_route`; khi trạng thái đổi hoặc thu hồi phân công, trigger xóa điểm đang chia sẻ.
+
+V24 thêm quản lý tài khoản khách hàng/cứu hộ viên: tìm kiếm, chỉnh thông tin, khóa/mở và xóa có xác nhận. Database demo hiện tại đã áp dụng V24; không chạy lại init/reset. Backend cần `SUPABASE_SERVICE_ROLE_KEY` để cập nhật email, số liên hệ và xóa danh tính Auth; tuyệt đối không đưa khóa vào cấu hình mobile. API chỉ trả dữ liệu cho admin. Xóa dùng soft delete, vô hiệu hóa đăng nhập và giữ quan hệ lịch sử ca; chặn nếu còn ca/lời mời nhận ca hoặc chưa bàn giao quyền đại diện cửa hàng. Email đăng nhập được sửa qua Auth Admin API. Khách hàng không cần quy trình duyệt cứu hộ viên. Database mới dùng file 01 đã gộp đến V24; database V23 chưa cập nhật chỉ áp dụng migration V24 còn thiếu.
+
+V23 bổ sung danh bạ số liên hệ cứu hộ viên dành cho admin. Database cài mới đã có trong file 01. Với database V22 đang có dữ liệu, chỉ áp dụng `backend/src/main/resources/db/migration/V23__operator_provider_contacts.sql`, không chạy lại init/reset. Màn hình Điều phối hiển thị trạng thái nhận ca thực tế và mở danh sách người trong đội để gọi điện. Gọi điện không tự phân công ca.

@@ -1077,6 +1077,34 @@ class RescueDatabaseIntegrationTest extends PostgisIntegrationTestSupport {
         return requestId;
     }
 
+    @Test
+    void liveTrackingOverwritesThePointAndEndsAtArrivalWithoutChangingDispatchOrigin() {
+        Actor customer = createActor("customer");
+        Actor unrelated = createActor("customer");
+        UUID team = createTeam();
+        addCapability(team);
+        var provider = createProvider(team, PICKUP_LATITUDE, PICKUP_LONGITUDE, 20, true);
+        UUID id = insertRequest(customer, "en_route", provider);
+        var tracking = new ProviderTrackingService(runtimeJdbc, runtimeTransactions, new RescueRequestAccess(runtimeJdbc));
+        var firstTime = java.time.Instant.now().minusSeconds(2);
+        tracking.save(provider.actor(), id, new ProviderTrackingService.Point(16.06, 108.21, 10.0, firstTime));
+        tracking.save(provider.actor(), id, new ProviderTrackingService.Point(16.061, 108.211, 8.0, firstTime.plusSeconds(1)));
+        tracking.save(provider.actor(), id, new ProviderTrackingService.Point(16.059, 108.209, 10.0, firstTime));
+        assertThat(tracking.read(customer, id).status()).isEqualTo("live");
+        assertThat(tracking.read(customer, id).location().latitude()).isEqualTo(16.061);
+        assertThat(runtimeJdbc.queryForObject("SELECT COUNT(*) FROM public.provider_live_locations WHERE request_id = ?", Integer.class, id)).isEqualTo(1);
+        assertThatThrownBy(() -> tracking.read(unrelated, id)).isInstanceOf(ApiException.class);
+        assertThat(runtimeJdbc.queryForObject(
+                "SELECT has_table_privilege('authenticated', 'public.provider_live_locations', 'SELECT')", Boolean.class))
+                .isFalse();
+        jdbc.update("UPDATE public.rescue_requests SET status = 'diagnosing' WHERE id = ?", id);
+        assertThat(tracking.read(customer, id).location()).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM public.provider_live_locations WHERE request_id = ?", Integer.class, id)).isZero();
+        assertThatThrownBy(() -> tracking.save(provider.actor(), id,
+                new ProviderTrackingService.Point(16.06, 108.21, 10.0, java.time.Instant.now())))
+                .isInstanceOf(ApiException.class);
+    }
+
     private int requestVersion(UUID requestId) {
         return jdbc.queryForObject("SELECT version FROM public.rescue_requests WHERE id = ?", Integer.class, requestId);
     }

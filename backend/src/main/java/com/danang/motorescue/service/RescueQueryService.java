@@ -163,9 +163,10 @@ public class RescueQueryService {
 
         ReviewSummary review = jdbc.query("""
                 SELECT rating, comment, updated_at FROM public.reviews WHERE request_id = ?
+                  AND (NOT is_hidden OR customer_id = ? OR ?)
                 """, rs -> rs.next() ? new ReviewSummary(
                 rs.getShort("rating"), rs.getString("comment"), rs.getTimestamp("updated_at").toInstant()) : null,
-                requestId);
+                requestId, actor.id(), staff);
 
         RatingSummary providerRating = ratingForProvider(row.assignedProviderId());
         RatingSummary teamRating = ratingForTeam(requestId);

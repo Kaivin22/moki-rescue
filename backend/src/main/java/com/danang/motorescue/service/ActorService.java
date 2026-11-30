@@ -39,7 +39,7 @@ public class ActorService {
                         SELECT id, display_name, role, locale,
                                terms_accepted_at IS NOT NULL AND terms_version = ? AS consented
                         FROM public.profiles
-                        WHERE id = ? AND is_active
+                        WHERE id = ? AND is_active AND public.api_account_enabled(id)
                         """, rs -> rs.next()
                         ? new Candidate(
                                 new Actor(
