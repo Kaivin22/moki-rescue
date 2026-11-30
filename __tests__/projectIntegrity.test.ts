@@ -245,3 +245,79 @@ describe('dependency update compatibility policy', () => {
     }
   });
 });
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { resolveApiUrl, lanAddresses } = require('../scripts/start-development.cjs');
+
+describe('local API launch configuration', () => {
+  it('selects the real LAN adapter, not WSL', () => {
+    expect(
+      lanAddresses({
+        'Wi-Fi': [{ family: 'IPv4', internal: false, address: '192.168.1.2' }],
+        'vEthernet (WSL)': [{ family: 'IPv4', internal: false, address: '172.27.96.1' }],
+      }),
+    ).toEqual(['192.168.1.2']);
+  });
+  it('uses LAN instead of phone localhost', () => {
+    expect(resolveApiUrl('', ['192.168.1.2'])).toBe('http://192.168.1.2:8080');
+    expect(resolveApiUrl('http://localhost:8088', ['192.168.1.2'])).toBe('http://192.168.1.2:8088');
+  });
+  it('does not silently replace an explicitly configured remote backend', () => {
+    expect(resolveApiUrl('https://api.example.org/api/', ['192.168.1.2'])).toBe('https://api.example.org');
+  });
+  it('requires explicit selection when multiple networks exist', () => {
+    expect(() => resolveApiUrl('', ['192.168.1.2', '10.0.0.2'])).toThrow('ambiguous');
+  });
+  it('rejects credentials in a client URL', () => {
+    expect(() => resolveApiUrl('https://user:secret@example.org', [])).toThrow();
+  });
+  it('requires readiness and does not start migrations or visible windows', () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'scripts/start-development.cjs'), 'utf8');
+    expect(source).toContain('/api/health/ready');
+    expect(source).toContain("process.env.SPRING_FLYWAY_ENABLED = 'false'");
+    expect(source).toContain("'-jar', 'backend/target/moki-rescue-0.0.1-SNAPSHOT.jar'");
+    expect(source).not.toContain("'-jar', path.join(root, 'backend/target/moki-rescue-0.0.1-SNAPSHOT.jar')");
+    expect(source).toContain('windowsHide: true');
+    expect(source).not.toContain('shell: true');
+  });
+});
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { probeUrl, ready: routingReady } = require('../scripts/local-routing.cjs');
+
+describe('routing startup readiness', () => {
+  const env = {
+    OSRM_MOTORBIKE_BASE_URL: 'http://127.0.0.1:5000',
+    EXPO_PUBLIC_SERVICE_CENTER_LATITUDE: '16.0544',
+    EXPO_PUBLIC_SERVICE_CENTER_LONGITUDE: '108.2022',
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('probes the actual Table service using longitude before latitude', () => {
+    const url = new URL(probeUrl(env));
+    expect(url.pathname).toBe('/table/v1/driving/108.2022,16.0544;108.2022,16.0544');
+    expect(url.searchParams.get('annotations')).toBe('duration,distance');
+    expect(() => probeUrl({ ...env, EXPO_PUBLIC_SERVICE_CENTER_LATITUDE: 'not-a-number' })).toThrow();
+    expect(() => probeUrl({ ...env, OSRM_MOTORBIKE_BASE_URL: 'https://user:secret@localhost' })).toThrow();
+  });
+
+  it.each([
+    { code: 'NoTable', durations: [[0]], distances: [[0]] },
+    { code: 'Ok', durations: [[null]], distances: [[0]] },
+    { code: 'Ok', durations: [[0]], distances: [[null]] },
+  ])('does not report unavailable route metrics as ready: %j', async (data) => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => data } as Response);
+    expect(await routingReady(probeUrl(env))).toBe(false);
+  });
+
+  it('accepts legitimate zero-length metrics, and handles connection failure', async () => {
+    const fetch = jest.spyOn(global, 'fetch');
+    fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ code: 'Ok', durations: [[0]], distances: [[0]] }),
+    } as Response);
+    expect(await routingReady(probeUrl(env))).toBe(true);
+    fetch.mockRejectedValueOnce(new Error('Connection refused'));
+    expect(await routingReady(probeUrl(env))).toBe(false);
+  });
+});

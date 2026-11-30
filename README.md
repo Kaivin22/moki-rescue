@@ -80,7 +80,7 @@ Chạy thường ngày chỉ chỉnh `.env` (app và backend); `.env.example` l�
 
 - Điện thoại và máy tính cùng Wi-Fi. Mở `http://<IP máy tính>:8080/api/health/ready` trong Safari; phải thấy `ready` trước khi kiểm thử nghiệp vụ.
 - IP Wi-Fi thay đổi: cập nhật `EXPO_PUBLIC_API_URL` trong `.env`, khởi động lại Metro bằng `npm start -- --clear --go --lan`. Khi chưa cấu hình URL và có đúng một card LAN phù hợp, launcher dùng IP đó cho phiên chạy.
-- OSRM là tiến trình riêng đã cài trước đó. Backend dùng `OSRM_MOTORBIKE_BASE_URL`; `ready` chỉ xác nhận database, không xác nhận OSRM hoặc GPS điện thoại.
+- Backend dùng `OSRM_MOTORBIKE_BASE_URL`; `ready` chỉ xác nhận database. `npm run dev` kiểm tra riêng OSRM Table trước khi mở Expo. Trên Windows, nếu đã cấu hình `DEV_OSRM_WSL_DISTRO`, `DEV_OSRM_WSL_EXECUTABLE`, `DEV_OSRM_DATA_DIR` trong `.env`, lệnh dùng lại bộ OSRM và dữ liệu đã cài trong WSL, giới hạn 2 luồng; không tải hay xử lý lại bản đồ. Dừng lệnh sẽ dừng OSRM do lệnh đó tạo; OSRM chạy độc lập được giữ nguyên. Tâm vùng kiểm tra lấy từ `EXPO_PUBLIC_SERVICE_CENTER_LATITUDE/LONGITUDE`.
 - `npm run dev:backend` chỉ mở backend; `npm run dev:frontend` chỉ mở Expo sau khi API đã sẵn sàng. Nếu vừa sửa backend, dừng tiến trình backend cũ rồi chạy lại để build mã mới.
 - Production phải dùng tài khoản database runtime `motorescue_api`, không dùng `postgres`. Launcher không tự đổi mật khẩu hoặc quyền database.
 
@@ -103,7 +103,11 @@ Sau khi cập nhật mã nguồn, dừng Metro cũ, chạy `npm ci` rồi `npm r
 
 Đối chiếu SDK mà Expo Go trên thiết bị hỗ trợ với SDK của dự án. [Hướng dẫn nâng Expo SDK](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/).
 
-Expo Go chỉ dùng cho các luồng tương thích với môi trường này. App không đăng ký remote push trong Expo Go; kiểm thử push cần development/preview build. Cơ chế hiện tại không dùng GPS nền để nhận ca. Type-check, unit test và export bundle không thay thế kiểm thử đăng nhập email/Google, bản đồ, quyền GPS và điều hướng trên iPhone thật.
+Expo Go chỉ dùng cho các luồng tương thích với môi trường này. App không đăng ký remote push trong Expo Go; kiểm thử push cần development/preview build. Cơ chế nhận ca dùng điểm xuất phát đã chọn. Type-check, unit test và export bundle không thay thế kiểm thử đăng nhập email/Google, bản đồ, quyền GPS và điều hướng trên iPhone thật.
+
+Khi cứu hộ viên bắt đầu di chuyển, app xin quyền để chia sẻ vị trí cho khách. Khách xem chấm vị trí trên bản đồ, cập nhật khoảng 5 giây/lần; GPS quá 30 giây được ghi là gián đoạn. Thợ có thể tắt chia sẻ bằng công tắc trong ca. Chia sẻ tự dừng khi đã gặp khách hoặc ca kết thúc. Google Maps vẫn dùng cho dẫn đường. Tuyến OSRM trên app giữ điểm xuất phát đã giao, còn chấm vị trí cho biết thợ đang ở đâu.
+
+Chia sẻ khi mở Google Maps hoặc tắt màn hình cần build lại APK với quyền vị trí nền và được thiết bị cho phép. Expo Go/bản web chỉ cập nhật khi app đang mở. Backend cần schema V22; xem [thứ tự SQL](scripts/README.md). Mỗi ca chỉ lưu điểm mới nhất, không lưu hành trình di chuyển.
 
 ## Kiểm tra
 
@@ -122,6 +126,8 @@ Form đăng nhập email/mật khẩu là luồng chính, không có nút chọn
 | Cứu hộ 3 — Mỹ An | `provider3.rescue@example.com` |
 | Cứu hộ 4 — Hòa Xuân | `provider4.rescue@example.com` |
 | Quản trị viên | `admin.rescue@example.com` |
+
+Mật khẩu ghi chú trên máy được giữ trong `.tmp/demo-login.local.md`, không đưa lên GitHub.
 
 Đây là tài khoản mô phỏng, không dùng số điện thoại demo để gọi thật. Bản clone mới không có README mật khẩu local; cần tạo tài khoản cho đúng dự án Supabase trước khi đăng nhập.
 

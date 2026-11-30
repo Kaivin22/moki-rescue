@@ -71,10 +71,12 @@ async function main() {
   process.env.TMP = temporary;
   let backend;
   let expo;
+  let stopRouting = () => {};
   let stopping = false;
   const stop = (code = 0) => {
     if (stopping) return;
     stopping = true;
+    stopRouting();
     expo?.kill();
     backend?.kill();
     process.exitCode = code;
@@ -181,6 +183,24 @@ async function main() {
   }
   if (stopping) return;
   console.log(`API READY: ${apiUrl}/api/health/ready`);
+  try {
+    const routingEnvironment = dockerMode
+      ? {
+          ...process.env,
+          OSRM_MOTORBIKE_BASE_URL: `http://127.0.0.1:${dockerConfig.OSRM_HOST_PORT || '5001'}`,
+          DEV_OSRM_WSL_DISTRO: '',
+        }
+      : process.env;
+    stopRouting = await require('./local-routing.cjs').ensureRouting(routingEnvironment, root);
+  } catch (error) {
+    console.error(error.message);
+    stop(1);
+    return;
+  }
+  if (stopping) {
+    stopRouting();
+    return;
+  }
   console.log('On iPhone: use the same Wi-Fi and open the above URL in Safari. Do not use localhost.');
   if (backendOnly) {
     if (!backend) console.log('Reusing an already running backend.');
