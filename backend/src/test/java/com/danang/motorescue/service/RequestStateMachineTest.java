@@ -18,9 +18,19 @@ class RequestStateMachineTest {
     }
 
     @Test
-    void customerControlsArrivalAndCompletionConfirmation() {
+    void providerReportsArrivalAndCustomerCanDisputeIt() {
+        assertThat(machine.next("provider", "en_route", "request_arrival")).isEqualTo("diagnosing");
+        assertThat(machine.next("customer", "diagnosing", "reject_arrival")).isEqualTo("en_route");
+        assertThatThrownBy(() -> machine.next("provider", "en_route", "start_diagnosis"))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void customerCanStillRespondToLegacyConfirmationStates() {
         assertThat(machine.next("customer", "awaiting_arrival_confirmation", "confirm_arrival"))
                 .isEqualTo("diagnosing");
+        assertThat(machine.next("customer", "awaiting_arrival_confirmation", "reject_arrival"))
+                .isEqualTo("en_route");
         assertThat(machine.next("customer", "awaiting_completion", "confirm_completion"))
                 .isEqualTo("completed");
     }

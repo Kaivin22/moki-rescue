@@ -263,13 +263,16 @@ describe('operational SQL safety contracts (static, not database execution)', ()
   });
 
   it('runs all security checks before committing the complete installation', () => {
-    for (const bundle of [generate()]) {
-      expect(bundle).toContain(verificationBlock());
-      expect(bundle.indexOf('-- END SCHEMA VERIFICATION')).toBeLessThan(bundle.indexOf('\nCOMMIT;'));
-      expect(bundle.match(/^COMMIT;$/gm)).toHaveLength(1);
-      expect(bundle).not.toContain('BEGIN TRANSACTION READ ONLY;');
-      expect(bundle).toContain('MOTORESCUE_API_HAS_DDL_PRIVILEGE');
-    }
+    const bundle = generate();
+    expect(bundle).toContain(setupPermissionsBlock());
+    expect(bundle.indexOf('-- BEGIN TEST SETUP PERMISSIONS')).toBeLessThan(
+      bundle.indexOf('-- BEGIN SCHEMA VERIFICATION'),
+    );
+    expect(bundle).toContain(verificationBlock());
+    expect(bundle.indexOf('-- END SCHEMA VERIFICATION')).toBeLessThan(bundle.indexOf('\nCOMMIT;'));
+    expect(bundle.match(/^COMMIT;$/gm)).toHaveLength(1);
+    expect(bundle).not.toContain('BEGIN TRANSACTION READ ONLY;');
+    expect(bundle).toContain('MOTORESCUE_API_HAS_DDL_PRIVILEGE');
   });
 
   it.each(['--repair-test-setup', '--upgrade-from=8', '--upgrade-from=12'])(
@@ -299,15 +302,6 @@ describe('operational SQL safety contracts (static, not database execution)', ()
     expect(statements).toContain("RAISE EXCEPTION 'TEST_SETUP_SELECT_MISSING: %'");
     expect(statements).toContain("RAISE EXCEPTION 'SUPABASE_SERVICE_ROLE_REQUIRED'");
     expect(statements).not.toMatch(/\bTO (?:PUBLIC|anon|authenticated|motorescue_api)\b/i);
-  });
-
-  it('includes and verifies explicit fixture grants before committing init', () => {
-    for (const bundle of [generate()]) {
-      expect(bundle).toContain(setupPermissionsBlock());
-      expect(bundle.indexOf('-- BEGIN TEST SETUP PERMISSIONS')).toBeLessThan(
-        bundle.indexOf('-- BEGIN SCHEMA VERIFICATION'),
-      );
-    }
   });
 
   it('validates the current schema, active services and shop coverage before demo inserts', () => {

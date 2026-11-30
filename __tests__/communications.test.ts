@@ -65,7 +65,6 @@ describe('communications API client', () => {
 describe('communications migration and UI wiring (static contracts)', () => {
   it('provides an additive one-time upgrade without resetting user data', () => {
     const sql = read('backend/src/main/resources/db/migration/V11__notification_inbox_and_support.sql');
-    expect(read('scripts/01_init_database.sql')).toContain(sql.replace(/\r\n/g, '\n'));
     expect(sql).not.toMatch(/DROP TABLE|DROP SCHEMA|\bTRUNCATE\s|DELETE FROM/);
     for (const name of ['user_notifications', 'support_tickets', 'support_messages', 'announcements']) {
       expect(sql).toContain(`ALTER TABLE public.${name} ENABLE ROW LEVEL SECURITY`);

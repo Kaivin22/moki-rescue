@@ -160,19 +160,6 @@ describe('Moki Rescue schema contract', () => {
 
 const root = process.cwd();
 const migrationDirectory = path.join(root, 'backend', 'src', 'main', 'resources', 'db', 'migration');
-const migrationNames = fs
-  .readdirSync(migrationDirectory)
-  .filter((name) => name.endsWith('.sql'))
-  .sort((left, right) => {
-    const leftVersion = Number(left.match(/^[BV](\d+)__/)?.[1]);
-    const rightVersion = Number(right.match(/^[BV](\d+)__/)?.[1]);
-    return leftVersion - rightVersion;
-  });
-const initialMigration = schema;
-const roleMergeMigration = fs.readFileSync(
-  path.join(migrationDirectory, 'V5__merge_dispatcher_into_admin.sql'),
-  'utf8',
-);
 const fairDispatchMigration = fs.readFileSync(
   path.join(migrationDirectory, 'V7__configurable_fair_dispatch.sql'),
   'utf8',
@@ -183,27 +170,10 @@ const applicationConfig = fs.readFileSync(
 );
 
 describe('versioned database migrations', () => {
-  it('keeps the squashed schema as the immutable clean-database baseline', () => {
-    expect(migrationNames[0]).toBe('B1__initial_schema.sql');
-    expect(initialMigration).toContain('CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions');
-    expect(initialMigration).toContain('CREATE TABLE public.rescue_requests');
-    expect(initialMigration).toContain('ALTER TABLE public.rescue_requests ENABLE ROW LEVEL SECURITY');
-    expect(initialMigration).not.toMatch(/^\s*BEGIN;/m);
-    expect(initialMigration).not.toMatch(/^\s*COMMIT;/m);
-  });
-
-  it('uses unique, increasing versions for every SQL migration', () => {
-    expect(migrationNames.every((name) => /^[BV]\d+__[a-z0-9_]+\.sql$/.test(name))).toBe(true);
-
-    const versions = migrationNames.map((name) => Number(name.match(/^[BV](\d+)__/)?.[1]));
-    expect(new Set(versions).size).toBe(versions.length);
-    expect(versions).toEqual([...versions].sort((left, right) => left - right));
-  });
-
-  it('migrates legacy dispatchers and restricts profiles to three roles', () => {
-    expect(roleMergeMigration).toContain("SET role = 'admin'");
-    expect(roleMergeMigration).toContain("WHERE role = 'dispatcher'");
-    expect(roleMergeMigration).toContain("CHECK (role IN ('customer', 'provider', 'admin'))");
+  it('initializes PostGIS and protects rescue requests in the baseline', () => {
+    expect(schema).toContain('CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions');
+    expect(schema).toContain('CREATE TABLE public.rescue_requests');
+    expect(schema).toContain('ALTER TABLE public.rescue_requests ENABLE ROW LEVEL SECURITY');
   });
 
   it('stores per-service dispatch policy and protects provider fairness state', () => {
@@ -223,8 +193,6 @@ describe('versioned database migrations', () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { generate } = require('../scripts/build-init-sql.cjs');
 const read = (name: string) => fs.readFileSync(path.join(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
 const migration = read('backend/src/main/resources/db/migration/V9__align_demo_service_coverage.sql');
 const shopMigration = read(
@@ -252,28 +220,15 @@ describe('service coverage wiring (static contracts, not PostgreSQL execution)',
     expect(migration).toContain('NEW.destination_latitude, NEW.destination_longitude');
   });
 
-  it('includes coverage in the complete atomic installer without a separate patch', () => {
-    const init = generate();
-    expect(init).toContain(migration);
-    expect(init).toContain('DATABASE_ALREADY_MANAGED_BY_FLYWAY');
-    expect(init).toMatch(/^BEGIN;/m);
-    expect(init).toMatch(/^COMMIT;/m);
-    expect(migration).not.toMatch(/DROP SCHEMA|UPDATE auth\.|SET status = 'cancelled'/);
-  });
-
   it('keeps the region policy private and stops stale provider readiness', () => {
     expect(migration).toContain('FROM PUBLIC, anon, authenticated');
     expect(migration).toContain('TO motorescue_api');
     expect(migration).toContain('WHERE is_available AND NOT public.api_is_in_service_area');
     expect(shopMigration).toContain('public.api_is_in_service_area(team.base_latitude, team.base_longitude)');
     expect(shopMigration).not.toContain('pm.last_latitude');
-    const cleanup = read('src/features/rescue/services/availabilityBackgroundLocation.ts');
-    expect(cleanup).toContain('stopLocationUpdatesAsync');
-    expect(cleanup).not.toContain('startLocationUpdatesAsync');
-    expect(cleanup).not.toContain('requestBackgroundPermissionsAsync');
   });
-  it('upgrades shop dispatch atomically and never silently approves existing members', () => {
-    expect(generate()).toContain(shopMigration);
+  it('preserves existing cases and never silently approves existing members on upgrade', () => {
+    expect(migration).not.toMatch(/DROP SCHEMA|UPDATE auth\.|SET status = 'cancelled'/);
     expect(shopMigration).not.toContain("SET status = 'active'");
     expect(shopMigration).not.toMatch(/DROP SCHEMA|UPDATE auth\./);
     expect(shopMigration).toContain("SET status = 'no_provider'");

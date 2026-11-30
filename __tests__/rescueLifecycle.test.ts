@@ -1,12 +1,13 @@
 import { canCustomerCancel, isLiveStatus, STATUS_LABELS } from '../src/features/rescue/status';
 import { caseProgress, needsCompletionDecision } from '../src/features/rescue/services/caseProgress';
+import { journeyProgress, recentJourneyEvents } from '../src/features/rescue/services/rescueJourney';
 import { getRescuePermissions } from '../src/features/rescue/hooks/useRescuePermissions';
 import {
   customerCancellationReasons,
   requiresAssistedCancellation,
   rescueMapRegion,
 } from '../src/features/rescue/services/rescueDetailsPolicy';
-import type { IncidentReport, RequestDetails, RescueStatus } from '../src/types/rescue';
+import type { IncidentReport, RequestDetails, RescueStatus, StatusEvent } from '../src/types/rescue';
 
 describe('rescue status policy', () => {
   it('has a user-facing label for all important confirmation states', () => {
@@ -38,6 +39,36 @@ const request = (
   version: 8,
   attentionCodes: [],
   operatorResolution: null,
+});
+
+describe('rescue journey presentation', () => {
+  it('does not claim completion while a quote or legacy completion state is pending', () => {
+    for (const status of ['diagnosing', 'awaiting_quote', 'awaiting_completion'] as const) {
+      expect(journeyProgress(status)).toEqual({ phase: 2, stopped: false, complete: false });
+    }
+    expect(journeyProgress('completed')).toEqual({ phase: 3, stopped: false, complete: true });
+  });
+  it('uses current status after a rejected arrival or reassignment', () => {
+    expect(journeyProgress('en_route').phase).toBe(1);
+    expect(journeyProgress('needs_dispatch')).toEqual({ phase: 0, stopped: false, complete: false });
+    expect(journeyProgress('searching').phase).toBe(0);
+  });
+  it('marks stopped requests without painting future phases as complete', () => {
+    for (const status of ['cancelled', 'no_provider'] as const)
+      expect(journeyProgress(status)).toEqual({ phase: 0, stopped: true, complete: false });
+  });
+  it('shows recorded events chronologically without inventing future steps or changing source data', () => {
+    const events: StatusEvent[] = [
+      { fromStatus: 'en_route', toStatus: 'diagnosing', createdAt: '2026-11-16T01:10:00Z' },
+      { fromStatus: null, toStatus: 'searching', createdAt: '2026-11-16T01:00:00Z' },
+      { fromStatus: 'diagnosing', toStatus: 'en_route', createdAt: '2026-11-16T01:12:00Z' },
+      { fromStatus: null, toStatus: 'offered', createdAt: 'invalid' },
+    ];
+    const copy = JSON.stringify(events);
+    expect(recentJourneyEvents(events, 2).map((e) => e.toStatus)).toEqual(['diagnosing', 'en_route']);
+    expect(JSON.stringify(events)).toBe(copy);
+    expect(recentJourneyEvents([])).toEqual([]);
+  });
 });
 
 describe('job lifecycle guidance', () => {

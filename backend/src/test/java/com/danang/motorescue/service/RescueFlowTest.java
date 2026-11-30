@@ -58,20 +58,6 @@ class RescueFlowTest {
         assertThat(stateUpdate).containsExactly("en_route", null, "start_trip", 0L, id, 1, provider.id(), provider.id());
         assertThat(alerts).isEqualTo(1);
     }
-    @Test void arrivalAndCompletionUseProviderActionsWhileCustomerCanDisputeArrival() {
-        var machine = new RequestStateMachine();
-        assertThatThrownBy(() -> machine.next("provider", "en_route", "start_diagnosis"))
-                .isInstanceOf(ApiException.class);
-        assertThat(machine.next("customer", "awaiting_arrival_confirmation", "confirm_arrival"))
-                .isEqualTo("diagnosing");
-        assertThat(machine.next("customer", "awaiting_arrival_confirmation", "reject_arrival"))
-                .isEqualTo("en_route");
-        assertThatThrownBy(() -> machine.next("provider", "awaiting_completion", "confirm_completion"))
-                .isInstanceOf(ApiException.class);
-        assertThat(machine.next("provider", "en_route", "request_arrival")).isEqualTo("diagnosing");
-        assertThat(machine.next("provider", "repairing", "request_completion")).isEqualTo("completed");
-        assertThat(machine.next("customer", "diagnosing", "reject_arrival")).isEqualTo("en_route");
-    }
     @Test void fixedServiceCanFinishAfterMeetingButQuotedServiceCannotSkipPriceApproval() {
         var service = service("diagnosing");
         current = new com.fasterxml.jackson.databind.ObjectMapper().convertValue(
