@@ -259,7 +259,6 @@ export function OperationsWorkspace() {
               key={providerId}
               status={provider.data}
               teamLabel={provider.data?.teamName ?? (provider.isError ? c.providerError : c.loadingTeam)}
-              ratingLabel={c.teamReputation}
               canChange={canToggle}
               english={english}
               save={availability.mutateAsync}

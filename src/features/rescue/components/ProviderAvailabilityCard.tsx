@@ -6,26 +6,17 @@ import { Radius, Spacing, Typography } from '@/src/constants/spacing';
 import type { ProviderStatus } from '@/src/types/rescue';
 import { rescueApi } from '../api/rescueApi';
 import { ApiClientError } from '../api/client';
-import { RatingBadge } from './RatingBadge';
 
 type Mode = 'shop' | 'current';
 type Props = {
   status?: ProviderStatus;
   teamLabel: string;
-  ratingLabel: string;
   canChange: boolean;
   english: boolean;
   save: typeof rescueApi.setAvailability;
 };
 
-export function ProviderAvailabilityCard({
-  status,
-  teamLabel,
-  ratingLabel,
-  canChange,
-  english,
-  save,
-}: Props) {
+export function ProviderAvailabilityCard({ status, teamLabel, canChange, english, save }: Props) {
   const [draft, setDraft] = useState<Mode | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +114,6 @@ export function ProviderAvailabilityCard({
         <View style={styles.flex}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.note}>{teamLabel}</Text>
-          {status && <RatingBadge rating={status.teamRating} label={ratingLabel} compact />}
         </View>
         <Switch
           accessibilityLabel={title}
