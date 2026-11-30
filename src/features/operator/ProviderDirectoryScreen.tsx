@@ -1,189 +1,139 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/src/components/atoms/AppButton';
+import { AppInput } from '@/src/components/atoms/AppInput';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
 import { ApiClientError } from '@/src/features/rescue/api/client';
-import { rescueApi } from '@/src/features/rescue/api/rescueApi';
-import { rescueKeys } from '@/src/features/rescue/hooks/useRescueQueries';
 import { useI18n } from '@/src/i18n';
+import { AccountFilters } from './AccountFilters';
+import { accountsApi, accountsKey, accountStatus, type AccountFilter } from './accountsApi';
 import { OperatorPage } from './OperatorPage';
 
 export function ProviderDirectoryScreen() {
   const router = useRouter();
-  const english = useI18n((state) => state.language === 'en');
-  const client = useQueryClient();
-  const [filter, setFilter] = useState<'all' | 'pending' | 'active' | 'rejected'>('all');
-  const [confirmation, setConfirmation] = useState<{ id: string; decision: 'active' | 'rejected' } | null>(
-    null,
-  );
-  const directory = useQuery({
-    queryKey: ['rescue', 'provider-directory'],
-    queryFn: rescueApi.providerDirectory,
+  const en = useI18n((state) => state.language === 'en');
+  const [filter, setFilter] = useState<AccountFilter>('all');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const directory = useInfiniteQuery({
+    queryKey: [...accountsKey, filter, query],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => accountsApi.list(filter, query, pageParam),
+    getNextPageParam: (last) => (last.hasMore ? last.offset + last.items.length : undefined),
   });
-  const review = useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: 'active' | 'rejected' }) =>
-      rescueApi.reviewProvider(id, decision),
-    onSuccess: async () => {
-      setConfirmation(null);
-      await client.invalidateQueries({ queryKey: rescueKeys.all });
-    },
-    onError: () => {
-      void directory.refetch();
-    },
-  });
-  const labels = english
-    ? {
-        all: 'All',
-        pending: 'Awaiting approval',
-        active: 'Approved',
-        rejected: 'Rejected',
-        suspended: 'Suspended',
-        left: 'Left',
-        unassigned: 'No team assigned',
-      }
-    : {
-        all: 'Tất cả',
-        pending: 'Chờ duyệt',
-        active: 'Đã duyệt',
-        rejected: 'Đã từ chối',
-        suspended: 'Đình chỉ',
-        left: 'Đã rời đội',
-        unassigned: 'Chưa gắn cửa hàng',
-      };
-  const visible = directory.data?.filter((provider) => filter === 'all' || provider.status === filter) ?? [];
+  const visible = directory.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <OperatorPage title={english ? 'Provider accounts and approvals' : 'Tài khoản và duyệt cứu hộ viên'}>
-      <Text style={styles.note}>
-        {english
-          ? 'This list contains provider accounts, not shops. A seeded shop without a member will not appear. Approving a provider does not verify their shop.'
-          : 'Đây là danh sách tài khoản cứu hộ viên, không phải cửa hàng. Cửa hàng mẫu chưa có thành viên sẽ không xuất hiện. Duyệt cứu hộ viên không đồng nghĩa với xác minh cửa hàng.'}
-      </Text>
-      <View style={styles.filters}>
-        {(['all', 'pending', 'active', 'rejected'] as const).map((value) => (
-          <AppButton
-            key={value}
-            title={`${labels[value]} (${directory.data?.filter((p) => value === 'all' || p.status === value).length ?? 0})`}
-            variant={filter === value ? 'primary' : 'outline'}
-            onPress={() => {
-              setFilter(value);
-              setConfirmation(null);
-            }}
-          />
-        ))}
-      </View>
-      <AppButton
-        title={english ? 'Refresh list' : 'Tải lại danh sách'}
-        variant="outline"
-        loading={directory.isFetching}
-        onPress={() => void directory.refetch()}
+    <OperatorPage title={en ? 'User accounts' : 'Quản lý tài khoản người dùng'}>
+      <AccountFilters value={filter} onChange={setFilter} en={en} />
+      <AppInput
+        value={search}
+        onChangeText={setSearch}
+        maxLength={100}
+        leftIcon="search-outline"
+        placeholder={en ? 'Name, email or phone' : 'Tìm tên, email hoặc số điện thoại'}
+        accessibilityLabel={en ? 'Search accounts' : 'Tìm tài khoản'}
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={styles.search}
       />
       {directory.isPending ? (
-        <Text style={styles.note}>{english ? 'Loading providers…' : 'Đang tải cứu hộ viên…'}</Text>
+        <Text style={styles.note}>{en ? 'Loading accounts…' : 'Đang tải tài khoản…'}</Text>
       ) : null}
       {directory.error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {directory.error instanceof ApiClientError
-            ? directory.error.message
-            : english
-              ? 'Could not load providers. Retry the connection.'
-              : 'Không tải được cứu hộ viên. Hãy thử kết nối lại.'}
-        </Text>
-      ) : null}
-      {review.error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {review.error instanceof ApiClientError
-            ? review.error.message
-            : english
-              ? 'Could not save decision.'
-              : 'Không lưu được quyết định.'}
-        </Text>
-      ) : null}
-      {directory.isSuccess && visible.length === 0 ? (
-        <Text style={styles.note}>
-          {english ? 'No accounts match this filter.' : 'Không có tài khoản thuộc bộ lọc này.'}
-        </Text>
-      ) : null}
-      {visible.map((provider) => (
-        <View key={provider.userId} style={styles.card}>
-          <Text style={styles.title}>{provider.displayName}</Text>
-          <Text style={styles.note}>{provider.teamName ?? labels.unassigned}</Text>
-          <Text style={styles.note}>{labels[provider.status]}</Text>
-          {!provider.accountActive ? (
-            <Text style={styles.error}>{english ? 'Account disabled' : 'Tài khoản bị khóa'}</Text>
-          ) : null}
-          {provider.teamStatus && provider.teamStatus !== 'verified' ? (
-            <Text style={styles.note}>
-              {english
-                ? 'The shop is not verified; this account cannot go available yet.'
-                : 'Cửa hàng chưa được xác minh hoặc bị đình chỉ; tài khoản chưa thể bật nhận ca.'}
-            </Text>
-          ) : null}
-          {provider.status === 'pending' && provider.accountActive ? (
-            <>
-              <AppButton
-                title={english ? 'Approve' : 'Chấp nhận'}
-                disabled={review.isPending || provider.teamStatus === 'suspended'}
-                onPress={() => {
-                  review.reset();
-                  setConfirmation({ id: provider.userId, decision: 'active' });
-                }}
-              />
-              <AppButton
-                title={english ? 'Reject' : 'Từ chối'}
-                variant="outline"
-                disabled={review.isPending}
-                onPress={() => {
-                  review.reset();
-                  setConfirmation({ id: provider.userId, decision: 'rejected' });
-                }}
-              />
-            </>
-          ) : null}
-          {confirmation?.id === provider.userId && provider.status === 'pending' ? (
-            <View style={styles.card}>
-              <Text style={styles.note}>
-                {english ? 'Confirm decision' : 'Xác nhận quyết định'}: {labels[confirmation.decision]}
-              </Text>
-              <AppButton
-                title={english ? 'Confirm' : 'Xác nhận'}
-                loading={review.isPending}
-                onPress={() => review.mutate(confirmation)}
-              />
-              <AppButton
-                title={english ? 'Cancel' : 'Hủy'}
-                variant="ghost"
-                disabled={review.isPending}
-                onPress={() => setConfirmation(null)}
-              />
-            </View>
-          ) : null}
+        <View style={styles.actions}>
+          <Text accessibilityRole="alert" style={styles.error}>
+            {directory.error instanceof ApiClientError
+              ? directory.error.message
+              : en
+                ? 'Could not load accounts.'
+                : 'Không tải được tài khoản.'}
+          </Text>
           <AppButton
-            title={english ? 'Open shop management' : 'Mở quản lý cửa hàng'}
+            title={en ? 'Retry' : 'Thử lại'}
             variant="outline"
-            onPress={() =>
-              router.push((provider.teamId ? `/operator/team/${provider.teamId}` : '/operator/teams') as Href)
-            }
+            onPress={() => void directory.refetch()}
           />
         </View>
-      ))}
+      ) : null}
+      {directory.isSuccess && visible.length === 0 ? (
+        <Text style={styles.note}>{en ? 'No matching accounts.' : 'Không có tài khoản phù hợp.'}</Text>
+      ) : null}
+      <View style={styles.list}>
+        {visible.map((account) => (
+          <View key={account.userId} style={styles.row}>
+            <View style={styles.info}>
+              <Text style={styles.name} numberOfLines={1}>
+                {account.displayName}
+              </Text>
+              <Text style={styles.note} numberOfLines={1}>
+                {account.role === 'customer'
+                  ? en
+                    ? 'Customer'
+                    : 'Khách hàng'
+                  : en
+                    ? 'Provider'
+                    : 'Cứu hộ viên'}{' '}
+                · {accountStatus(account.status, en)}
+              </Text>
+              <Text style={account.accountActive ? styles.note : styles.error} numberOfLines={1}>
+                {!account.accountActive
+                  ? en
+                    ? 'Account locked'
+                    : 'Tài khoản bị khóa'
+                  : (account.teamName ?? account.email ?? account.contactPhone ?? '—')}
+              </Text>
+            </View>
+            <AppButton
+              title={en ? 'Edit' : 'Chỉnh sửa'}
+              variant="outline"
+              fullWidth={false}
+              onPress={() => router.push(`/operator/account/${account.userId}` as Href)}
+              style={styles.edit}
+            />
+          </View>
+        ))}
+      </View>
+      {directory.hasNextPage ? (
+        <AppButton
+          title={en ? 'Load more' : 'Xem thêm'}
+          variant="outline"
+          loading={directory.isFetchingNextPage}
+          onPress={() => void directory.fetchNextPage()}
+        />
+      ) : null}
+      <AppButton
+        title={en ? 'Refresh list' : 'Tải lại danh sách'}
+        variant="ghost"
+        loading={directory.isRefetching}
+        onPress={() => void directory.refetch()}
+      />
     </OperatorPage>
   );
 }
-
 const styles = StyleSheet.create({
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  card: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    backgroundColor: Colors.surface,
+  search: { marginBottom: 0 },
+  actions: { gap: Spacing.sm },
+  list: { gap: Spacing.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    gap: 12,
+    backgroundColor: Colors.cardBg,
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  title: { ...Typography.h3, color: Colors.textPrimary },
-  note: { ...Typography.body, color: Colors.textSecondary },
-  error: { ...Typography.body, color: Colors.error },
+  info: { flex: 1, minWidth: 0, gap: 3 },
+  name: { ...Typography.bodyBold, color: Colors.textPrimary },
+  note: { ...Typography.caption, color: Colors.textSecondary },
+  error: { ...Typography.caption, color: Colors.error },
+  edit: { paddingHorizontal: 10, minHeight: 44 },
 });

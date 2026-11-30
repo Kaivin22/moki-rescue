@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { NavigationCard } from '@/src/components/atoms/NavigationCard';
@@ -15,9 +17,21 @@ import { NotificationEntry } from '@/src/features/communications/InboxScreens';
 export function AdminDashboard() {
   const router = useRouter();
   const english = useI18n((state) => state.language === 'en');
+  const [calendar] = useState(() => {
+    const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+  });
+  const [period, setPeriod] = useState<'week' | 'month' | 'year'>('week');
+  const [selection, setSelection] = useState(calendar);
+  const movePeriod = (direction: number) =>
+    setSelection((previous) => {
+      const date = new Date(previous.year, previous.month - 1 + (period === 'month' ? direction : 0), 1);
+      const year = period === 'year' ? previous.year + direction : date.getFullYear();
+      return year < 2000 || year > calendar.year + 1 ? previous : { year, month: date.getMonth() + 1 };
+    });
   const statistics = useQuery({
-    queryKey: ['rescue', 'operator-statistics'],
-    queryFn: rescueApi.statistics,
+    queryKey: ['rescue', 'operator-statistics', period, selection.year, selection.month],
+    queryFn: () => rescueApi.statistics(period, selection.year, selection.month),
     refetchInterval: 30_000,
   });
   const error = statistics.error;
@@ -99,6 +113,74 @@ export function AdminDashboard() {
           icon="document-text-outline"
           onPress={() => router.push('/operator/audit')}
         />
+        <View style={styles.filters} accessibilityRole="radiogroup">
+          {(['week', 'month', 'year'] as const).map((value) => (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityLabel={
+                value === 'week'
+                  ? english
+                    ? '7 days'
+                    : '7 ngày'
+                  : value === 'month'
+                    ? english
+                      ? 'Month'
+                      : 'Tháng'
+                    : english
+                      ? 'Year'
+                      : 'Năm'
+              }
+              accessibilityState={{ checked: period === value }}
+              onPress={() => setPeriod(value)}
+              style={[styles.filter, period === value && styles.filterActive]}
+            >
+              <Text style={period === value ? styles.filterLabelActive : styles.filterLabel}>
+                {value === 'week'
+                  ? english
+                    ? '7 days'
+                    : '7 ngày'
+                  : value === 'month'
+                    ? english
+                      ? 'Month'
+                      : 'Tháng'
+                    : english
+                      ? 'Year'
+                      : 'Năm'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {period !== 'week' ? (
+          <View style={styles.periodPicker}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={english ? 'Previous period' : 'Kỳ trước'}
+              onPress={() => movePeriod(-1)}
+              style={styles.arrow}
+            >
+              <Ionicons name="chevron-back" size={22} color={Colors.primary} />
+            </Pressable>
+            <Text style={styles.periodLabel}>
+              {period === 'month'
+                ? `${english ? 'Month' : 'Tháng'} ${selection.month}/${selection.year}`
+                : `${english ? 'Year' : 'Năm'} ${selection.year}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={english ? 'Next period' : 'Kỳ sau'}
+              onPress={() => movePeriod(1)}
+              style={styles.arrow}
+            >
+              <Ionicons name="chevron-forward" size={22} color={Colors.primary} />
+            </Pressable>
+          </View>
+        ) : null}
+        <Text style={styles.caption}>
+          {english
+            ? 'The summary above shows the current situation. Charts follow the selected period.'
+            : 'Các số tổng quan phía trên là tình trạng hiện tại. Biểu đồ bên dưới theo khoảng thời gian đã chọn.'}
+        </Text>
         {statistics.data ? (
           <AdminCharts data={statistics.data} english={english} />
         ) : (
@@ -141,4 +223,25 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.errorSoft,
   },
   error: { ...Typography.body, color: Colors.error },
+  filters: { flexDirection: 'row', gap: Spacing.sm },
+  filter: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.cardBg,
+  },
+  filterActive: { backgroundColor: Colors.primary },
+  filterLabel: { ...Typography.bodyBold, color: Colors.primary },
+  filterLabelActive: { ...Typography.bodyBold, color: Colors.white },
+  periodPicker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.cardBg,
+    borderRadius: Radius.md,
+  },
+  arrow: { padding: Spacing.md },
+  periodLabel: { ...Typography.bodyBold, color: Colors.textPrimary },
 });

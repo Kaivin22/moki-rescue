@@ -1,4 +1,4 @@
-CẬP NHẬT 09/11/2026: Danh mục có 67 route điều hướng. Luồng mới: nhận ca → nhập giá cơ bản và di chuyển → đã gặp khách → hoàn tất ca. Khách chỉ duyệt báo giá khi dịch vụ yêu cầu; không xác nhận có mặt/hoàn tất. Khách vẫn báo chưa gặp, báo vấn đề và đánh giá tự nguyện. Trang nhận ca bỏ khung lịch, địa chỉ cửa hàng, chưa sẵn sàng; dùng địa chỉ và “Thời gian đến”, không hiển thị tọa độ. Mỗi ca có tối đa một thông báo trong hộp thư của mỗi admin. Các mô tả lịch sử trái với cập nhật này không còn áp dụng.
+CẬP NHẬT 30/11/2026: Danh mục có 74 route điều hướng. Luồng mới: nhận ca → nhập giá cơ bản và di chuyển → đã gặp khách → hoàn tất ca. Khách chỉ duyệt báo giá khi dịch vụ yêu cầu; không xác nhận có mặt/hoàn tất. Khách vẫn báo chưa gặp, báo vấn đề và đánh giá tự nguyện. Trang nhận ca bỏ khung lịch, địa chỉ cửa hàng, chưa sẵn sàng; dùng địa chỉ và “Thời gian đến”, không hiển thị tọa độ. Mỗi ca có tối đa một thông báo trong hộp thư của mỗi admin. Các mô tả lịch sử trái với cập nhật này không còn áp dụng.
 
 ĐỀ BÀI THIẾT KẾ UI/UX CHO CLAUDE DESIGN — MOKI RESCUE
 Đối chiếu mã nguồn ngày 09/10/2026
@@ -410,11 +410,11 @@ Không phải doanh thu/công việc của từng nhân viên. Không auto-lock 
 
 R43 | /operator/providers | Admin
 Nguồn: app/operator/providers.tsx; ProviderDirectoryScreen.tsx.
-Danh sách TÀI KHOẢN toàn mạng lưới: tất cả/chờ duyệt/đã duyệt/từ chối, số lượng;
-tên, cửa hàng, trạng thái tài khoản và đội. Có nút tải lại.
-Pending đủ điều kiện: Chấp nhận và Từ chối -> xác nhận quyết định.
-Hiển thị lý do không thể nhận ca dù tài khoản duyệt (cửa hàng chưa verified/...).
-Link cửa hàng tương ứng. Rỗng do chưa có member phải nói rõ, không vẽ 12 tài khoản giả.
+Quản lý tài khoản người dùng: khách hàng và cứu hộ viên. Bộ lọc bốn ô trên một hàng,
+nền chọn trượt khi chạm hoặc gạt: Tất cả / Chờ duyệt / Đã duyệt / Đã từ chối.
+Bên dưới là tìm tên/email/điện thoại rồi danh sách dòng gọn, Chỉnh sửa ở bên phải.
+Khách không có bước duyệt cứu hộ viên; thuộc nhóm Đã duyệt. Phân trang Xem thêm.
+Chỉnh sửa mở R74. Không dùng nút mở quản lý cửa hàng tại đây.
 
 R44 | /operator/admins | Admin
 Nguồn: app/operator/admins.tsx.
@@ -547,6 +547,17 @@ Hiển thị trạng thái đang xử lý và chuyển đến bước phù hợp
 
 R72 | /reset-password | Có phiên đặt lại mật khẩu
 Nhập và xác nhận mật khẩu mới. Có trạng thái liên kết hết hiệu lực và lối gửi lại liên kết.
+
+R73 | /operator/team/[id]/dispatch | Quản trị viên
+Danh sách cứu hộ viên của đội được mở từ Điều phối. Hiển thị trạng thái sẵn sàng nhận ca, số liên hệ hợp lệ và nút gọi điện. Gọi điện không tự giao ca trong hệ thống.
+
+R74 | /operator/account/[id] | Quản trị viên
+Chi tiết tài khoản: mã, vai trò, cửa hàng, trạng thái duyệt, ngày đăng ký/đăng nhập.
+Sửa họ tên, email đăng nhập, số liên hệ, ngôn ngữ, khóa/mở tài khoản và phương tiện cứu hộ.
+Vai trò/cửa hàng được quản lý bằng các luồng phân quyền/thành viên riêng.
+Hồ sơ cứu hộ viên chờ duyệt có Chấp nhận/Từ chối kèm xác nhận. Xóa tài khoản có xác nhận,
+chặn nếu còn ca/lời mời nhận ca hoặc đang đại diện cửa hàng. Xóa vô hiệu hóa đăng nhập,
+ẩn khỏi danh sách, giữ lịch sử ca. Có trạng thái tải/lỗi/xung đột khi dữ liệu thay đổi.
 
 E. BIẾN THỂ TRẠNG THÁI CẦN THỂ HIỆN
 

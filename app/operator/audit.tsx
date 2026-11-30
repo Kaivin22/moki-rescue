@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
@@ -7,19 +8,33 @@ import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
-import { useCopy } from '@/src/i18n';
+import { useCopy, useI18n } from '@/src/i18n';
 
 const COPY = {
   vi: {
     title: 'Nhật ký quản trị',
     intro:
-      'Nhật ký chỉ lưu ai làm gì, với đối tượng nào và thời điểm; không ghi token, tọa độ hay nội dung nhạy cảm.',
+      'Nhật ký cho biết ai thực hiện thao tác, trên tài khoản, đội hoặc ca nào và vào lúc nào. Mã đối tượng là ID của bản ghi bị tác động.',
     actor: 'Người thực hiện',
     system: 'Hệ thống',
     entity: 'Đối tượng',
     empty: 'Chưa có sự kiện quản trị.',
     error: 'Không tải được nhật ký.',
     loadMore: 'Tải thêm',
+    details: 'Xem mã đầy đủ',
+    hide: 'Thu gọn mã',
+    code: 'Mã đối tượng',
+    types: {
+      profile: 'Tài khoản',
+      provider: 'Cứu hộ viên',
+      rescue_team: 'Đội cứu hộ',
+      team: 'Đội cứu hộ',
+      rescue_request: 'Ca cứu hộ',
+      service_type: 'Dịch vụ',
+      review: 'Đánh giá',
+      announcement: 'Thông báo',
+      support_ticket: 'Phiếu hỗ trợ',
+    },
   },
   en: {
     title: 'Administration audit log',
@@ -31,11 +46,27 @@ const COPY = {
     empty: 'There are no administration events.',
     error: 'Could not load the audit log.',
     loadMore: 'Load more',
+    details: 'Show full ID',
+    hide: 'Hide full ID',
+    code: 'Entity ID',
+    types: {
+      profile: 'Account',
+      provider: 'Provider',
+      rescue_team: 'Rescue team',
+      team: 'Rescue team',
+      rescue_request: 'Rescue case',
+      service_type: 'Service',
+      review: 'Review',
+      announcement: 'Announcement',
+      support_ticket: 'Support ticket',
+    },
   },
 } as const;
 
 export default function AuditLogScreen() {
   const c = useCopy(COPY);
+  const english = useI18n((state) => state.language === 'en');
+  const [expanded, setExpanded] = useState<number | null>(null);
   const pageSize = 30;
   const logs = useInfiniteQuery({
     queryKey: ['rescue', 'audit-logs'],
@@ -75,10 +106,31 @@ export default function AuditLogScreen() {
               {c.actor}: {entry.actorDisplayName ?? c.system}
             </Text>
             <Text style={styles.meta}>
-              {c.entity}: {entry.entityType}
-              {entry.entityId ? ` / ${entry.entityId}` : ''}
+              {c.entity}: {(c.types as Record<string, string>)[entry.entityType] ?? entry.entityType}
             </Text>
-            <Text style={styles.time}>{new Date(entry.createdAt).toLocaleString()}</Text>
+            {entry.entityId ? (
+              <>
+                <Text selectable style={styles.meta}>
+                  {c.code}:{' '}
+                  {expanded === entry.id || entry.entityId.length <= 12
+                    ? entry.entityId
+                    : `${entry.entityId.slice(0, 8)}…`}
+                </Text>
+                {entry.entityId.length > 12 ? (
+                  <AppButton
+                    title={expanded === entry.id ? c.hide : c.details}
+                    variant="ghost"
+                    fullWidth={false}
+                    onPress={() => setExpanded(expanded === entry.id ? null : entry.id)}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            <Text style={styles.time}>
+              {new Date(entry.createdAt).toLocaleString(english ? 'en-GB' : 'vi-VN', {
+                timeZone: 'Asia/Ho_Chi_Minh',
+              })}
+            </Text>
           </View>
         ))}
         {logs.hasNextPage ? (

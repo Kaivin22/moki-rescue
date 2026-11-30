@@ -153,20 +153,26 @@ describe('separate review/report workflows', () => {
 });
 
 describe('provider approval and private statistics wiring (static contracts)', () => {
-  it('has a separate admin directory with loading, error, empty and real pending decisions', () => {
+  it('lists both account roles with search, segmented filters and a separate editor', () => {
     const page = read('src/features/operator/ProviderDirectoryScreen.tsx');
     for (const token of [
       'directory.isPending',
       'directory.error',
       'visible.length === 0',
-      "provider.status === 'pending'",
-      "decision: 'active'",
-      "decision: 'rejected'",
-      'review.mutate(confirmation)',
+      'AccountFilters',
+      'accountsApi.list(filter, query, pageParam)',
+      'onChangeText={setSearch}',
+      '/operator/account/',
     ]) {
       expect(page).toContain(token);
     }
     expect(read('app/operator/index.tsx')).toContain('/operator/providers');
+    const editor = read('src/features/operator/AccountEditScreen.tsx');
+    expect(editor).toContain("account.status === 'pending'");
+    expect(editor).toContain("setConfirmation('active')");
+    expect(editor).toContain("setConfirmation('rejected')");
+    expect(editor).toContain('accountsApi.delete(account.userId, account.version)');
+    expect(editor).toContain('action.mutate(confirmation)');
   });
   it('keys personal statistics by signed-in account and does not request another provider ID', () => {
     expect(read('src/features/rescue/screens/OperationsWorkspace.tsx')).toContain(

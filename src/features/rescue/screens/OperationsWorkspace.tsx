@@ -20,6 +20,7 @@ import type { ProviderStatus } from '@/src/types/rescue';
 import { isStaffRole } from '@/src/features/auth/roles';
 import { useCopy, useI18n } from '@/src/i18n';
 import { AppButton } from '@/src/components/atoms/AppButton';
+import { NavigationCard } from '@/src/components/atoms/NavigationCard';
 import { canChangeAvailability } from '@/src/features/rescue/availabilityPolicy';
 
 const COPY = {
@@ -123,7 +124,12 @@ export function OperationsWorkspace() {
     enabled: isProvider && provider.isSuccess && provider.data.available,
     refetchInterval: provider.data?.available ? RescueTiming.providerOffersRefetchMs : false,
   });
-  const teams = useQuery({ queryKey: rescueKeys.teams, queryFn: rescueApi.teams, enabled: isStaff });
+  const teams = useQuery({
+    queryKey: rescueKeys.teams,
+    queryFn: rescueApi.teams,
+    enabled: isStaff,
+    refetchInterval: 10000,
+  });
   const availability = useMutation({
     mutationFn: rescueApi.setAvailability,
     onSuccess: (data) => client.setQueryData(rescueKeys.providerStatus, data),
@@ -263,6 +269,16 @@ export function OperationsWorkspace() {
               english={english}
               save={availability.mutateAsync}
             />
+            <NavigationCard
+              icon="star-outline"
+              title={english ? 'Reviews about my service' : 'Khách đánh giá tôi'}
+              description={
+                english
+                  ? 'Ratings and feedback from your completed cases'
+                  : 'Xem số sao và phản hồi về các ca bạn đã thực hiện'
+              }
+              onPress={() => router.push('/reviews')}
+            />
             {provider.data &&
             (!provider.data.shopInServiceArea || provider.data.teamStatus !== 'verified') ? (
               <Text style={styles.notice}>
@@ -397,13 +413,28 @@ export function OperationsWorkspace() {
             ) : null}
             <View style={styles.teamGrid}>
               {(teams.data ?? []).map((team) => (
-                <View key={team.id} style={styles.teamCard}>
+                <Pressable
+                  key={team.id}
+                  style={styles.teamCard}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${team.name}. ${english ? 'View providers and phone numbers' : 'Xem cứu hộ viên và số liên hệ'}`}
+                  onPress={() => router.push(`/operator/team/${team.id}/dispatch`)}
+                >
                   <Ionicons name="people" size={22} color={Colors.primary} />
-                  <Text style={styles.cardTitle} numberOfLines={1}>
-                    {team.name}
-                  </Text>
+                  <Text style={styles.cardTitle}>{team.name}</Text>
                   <Text style={styles.muted}>
                     {team.activeProviders} {c.providers}
+                  </Text>
+                  <Text style={(team.readyProviders ?? 0) > 0 ? styles.verified : styles.muted}>
+                    {team.readyProviders == null
+                      ? english
+                        ? 'Receiving status unavailable'
+                        : 'Chưa có trạng thái nhận ca'
+                      : team.readyProviders > 0
+                        ? `${team.readyProviders} ${english ? 'ready to receive' : 'người sẵn sàng nhận ca'}`
+                        : english
+                          ? 'Not ready to receive'
+                          : 'Không sẵn sàng nhận ca'}
                   </Text>
                   <RatingBadge rating={team.rating} label={c.teamReputation} compact />
                   {team.qualityWarningCount > 0 ? (
@@ -416,7 +447,8 @@ export function OperationsWorkspace() {
                   >
                     {c[team.status]}
                   </Text>
-                </View>
+                  <Text style={styles.retryText}>{english ? 'View team' : 'Xem đội'} →</Text>
+                </Pressable>
               ))}
             </View>
             <Text style={styles.section}>{c.open}</Text>
@@ -558,7 +590,7 @@ const styles = StyleSheet.create({
   declineText: { ...Typography.bodyBold, color: Colors.textSecondary },
   teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   teamCard: {
-    width: '48%',
+    width: '100%',
     padding: Spacing.md,
     gap: 4,
     borderRadius: Radius.lg,

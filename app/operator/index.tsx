@@ -6,7 +6,7 @@ import { useCopy, useI18n } from '@/src/i18n';
 const COPY = {
   vi: {
     title: 'Quản lý',
-    providerApprovals: 'Tài khoản và duyệt cứu hộ viên',
+    providerApprovals: 'Quản lý tài khoản người dùng',
     teams: 'Đội cứu hộ',
     teamsHint: 'Danh sách đội, cứu hộ viên, năng lực và xác minh.',
     services: 'Danh mục dịch vụ',
@@ -21,7 +21,7 @@ const COPY = {
   },
   en: {
     title: 'Management',
-    providerApprovals: 'Provider accounts and approvals',
+    providerApprovals: 'User accounts',
     teams: 'Rescue teams',
     teamsHint: 'Teams, providers, capabilities and verification.',
     services: 'Service catalog',
