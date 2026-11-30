@@ -18,7 +18,7 @@ const COPY = {
       ],
       [
         'Vị trí',
-        'Vị trí khách được gửi khi khách chủ động xác nhận điểm cứu hộ hoặc điểm giao xe. Cứu hộ viên có thể xuất phát từ cửa hàng hoặc chia sẻ GPS một lần. Hệ thống lưu điểm xuất phát khi gửi lời mời để tính thời gian đến và hiển thị tuyến của ca được nhận. GPS cá nhân không xuất hiện trên bản đồ cửa hàng. App không thu thập GPS trong nền. Chỉ người tham gia ca và quản trị viên vận hành xem được vị trí tương ứng. Điểm xuất phát đã lưu bị xóa khỏi ca khi ca đóng hoặc thu hồi phân công; dữ liệu vị trí cũ được xóa theo thời hạn vận hành.',
+        'Vị trí khách được gửi khi khách chủ động xác nhận điểm cứu hộ hoặc điểm giao xe. Cứu hộ viên có thể xuất phát từ cửa hàng hoặc chia sẻ GPS một lần. Hệ thống lưu điểm xuất phát khi gửi lời mời để tính thời gian đến và hiển thị tuyến của ca được nhận. GPS cá nhân không xuất hiện trên bản đồ cửa hàng. Khi cứu hộ viên cho phép, app chia sẻ vị trí đang di chuyển với khách và có thể cập nhật trong nền khi mở ứng dụng dẫn đường. Chỉ lưu điểm mới nhất; chia sẻ dừng khi đã gặp khách hoặc ca kết thúc. Chỉ người tham gia ca và quản trị viên vận hành xem được vị trí tương ứng. Điểm xuất phát đã lưu bị xóa khỏi ca khi ca đóng hoặc thu hồi phân công.',
       ],
       [
         'Đối tác cứu hộ',
@@ -57,7 +57,7 @@ const COPY = {
       ],
       [
         'Location',
-        'Customer coordinates are submitted when they confirm a pickup or drop-off. Providers may depart from their shop or share a one-time GPS fix. Each offer saves its departure point for the arrival estimate and the assigned route. Personal GPS does not appear in the shop directory. The app does not collect background GPS. Only request participants and operations administrators can view the corresponding location. Saved departure points are cleared from the case when it closes or the assignment is withdrawn; legacy data follows the retention policy.',
+        'Customer coordinates are submitted when they confirm a pickup or drop-off. Providers may depart from their shop or share a one-time GPS fix. Each offer saves its departure point for the arrival estimate and the assigned route. Personal GPS does not appear in the shop directory. When a provider enables sharing while travelling to the pickup, the app updates GPS and may continue in the background with permission. Sharing ends on arrival or case closure; only the latest point is kept. Only request participants and operations administrators can view the corresponding location. Saved departure points are cleared from the case when it closes or the assignment is withdrawn; legacy data follows the retention policy.',
       ],
       [
         'Rescue partners',

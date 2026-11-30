@@ -17,6 +17,8 @@ export type RescueStatus =
   | 'no_provider';
 
 export interface OperatorStatistics {
+  period?: 'week' | 'month' | 'year';
+  granularity?: 'day' | 'month';
   timezone: string;
   fromDate: string;
   toDate: string;
@@ -94,6 +96,11 @@ export interface LocationPoint {
   longitude: number;
   accuracyM: number;
   recordedAt: string;
+}
+
+export interface ProviderTracking {
+  location: LocationPoint | null;
+  status: 'live' | 'stale' | 'pending' | 'inactive';
 }
 
 export interface ReviewSummary {
@@ -290,6 +297,7 @@ export interface WorkingHours {
 }
 
 export interface TeamSummary {
+  readyProviders?: number;
   id: string;
   name: string;
   status: 'pending' | 'verified' | 'suspended';

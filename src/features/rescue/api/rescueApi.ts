@@ -1,6 +1,8 @@
 import { apiRequest } from './client';
 import type {
   PartnerShop,
+  LocationPoint,
+  ProviderTracking,
   CreateRescueInput,
   Offer,
   ProviderStatus,
@@ -43,7 +45,12 @@ export const rescueApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  statistics: () => apiRequest<OperatorStatistics>('/api/operator/statistics'),
+  statistics: (period: 'week' | 'month' | 'year' = 'week', year?: number, month?: number) => {
+    const query = new URLSearchParams({ period });
+    if (year != null) query.set('year', String(year));
+    if (month != null) query.set('month', String(month));
+    return apiRequest<OperatorStatistics>(`/api/operator/statistics?${query}`);
+  },
   serviceTypes: () => apiRequest<ServiceType[]>('/api/catalog/service-types'),
   requests: (history = false, cursor?: { before: string; beforeId: string }, limit = 50) => {
     const query = new URLSearchParams({ history: String(history), limit: String(limit) });
@@ -54,6 +61,14 @@ export const rescueApi = {
     return apiRequest<RequestCardData[]>(`/api/requests?${query.toString()}`);
   },
   request: (id: string) => apiRequest<RequestDetails>(`/api/requests/${id}`),
+  liveLocation: (id: string) => apiRequest<ProviderTracking>(`/api/requests/${id}/live-location`),
+  shareLocation: (id: string, point: LocationPoint) =>
+    apiRequest<void>(`/api/provider/requests/${id}/live-location`, {
+      method: 'POST',
+      body: JSON.stringify(point),
+    }),
+  stopSharingLocation: (id: string) =>
+    apiRequest<void>(`/api/provider/requests/${id}/live-location`, { method: 'DELETE' }),
   roadRoute: (id: string) => apiRequest<RoadRoute>(`/api/requests/${id}/road-route`),
   create: (input: CreateRescueInput, idempotencyKey: string) =>
     apiRequest<RequestDetails>('/api/requests', {

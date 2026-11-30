@@ -75,6 +75,17 @@ export function useRequest(id: string) {
   });
 }
 
+export function useProviderTracking(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['rescue', 'live-location', id],
+    queryFn: () => rescueApi.liveLocation(id),
+    enabled: Boolean(id) && enabled,
+    refetchInterval: 5_000,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useRoadRoute(
   id: string,
   enabled: boolean,

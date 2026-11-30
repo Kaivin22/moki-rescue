@@ -7,7 +7,8 @@ import { AppButton } from '@/src/components/atoms/AppButton';
 import { MapView, Marker, Polyline, type MapViewHandle } from '@/src/components/MapWrapper';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
-import { useRequest, useRoadRoute } from '@/src/features/rescue/hooks/useRescueQueries';
+import { useRequest, useRoadRoute, useProviderTracking } from '@/src/features/rescue/hooks/useRescueQueries';
+import { LiveTrackingStatus } from '@/src/features/rescue/components/LiveTrackingStatus';
 import { RatingBadge } from '@/src/features/rescue/components/RatingBadge';
 import { NavigationTarget } from '@/src/features/rescue/components/NavigationTarget';
 import { googleMapsNavigationUrl, navigationDestination } from '@/src/features/rescue/services/navigation';
@@ -34,7 +35,7 @@ const COPY = {
     backDetails: 'Quay lại chi tiết ca',
     title: 'Tuyến đường cứu hộ',
     noStraightLine:
-      'Tuyến tham khảo từ vị trí lúc nhận ca tới khách, không cập nhật di chuyển trực tiếp. Không dùng đường thẳng thay tuyến giao thông.',
+      'Đường vẽ là tuyến từ điểm xuất phát đã lưu tới khách. Chấm cứu hộ viên cập nhật khi đang chia sẻ vị trí.',
     verifiedTeam: 'Đội cứu hộ đã xác minh',
     updated: 'Vị trí ghi nhận khi giao ca',
     call: 'Gọi',
@@ -61,7 +62,7 @@ const COPY = {
     backDetails: 'Back to request details',
     title: 'Rescue route',
     noStraightLine:
-      'Reference route from the assignment location to the pickup, without live movement. A straight line is never used as a road route.',
+      'The line shows the route from the saved departure point. The provider marker updates while location sharing is active.',
     verifiedTeam: 'Verified rescue team',
     updated: 'Location recorded at assignment',
     call: 'Call',
@@ -90,6 +91,8 @@ export default function RescueMapScreen() {
   const requestQuery = useRequest(id);
   const request = requestQuery.data;
   const providerLocation = request?.providerLocation ?? null;
+  const tracking = useProviderTracking(id, request?.status === 'en_route');
+  const currentLocation = request?.status === 'en_route' ? tracking.data?.location : null;
   const route = useRoadRoute(
     id,
     Boolean(request?.assignedProviderId && providerLocation && request && isLiveStatus(request.status)),
@@ -134,11 +137,12 @@ export default function RescueMapScreen() {
 
   useEffect(() => {
     if (!mapReady || !routeTarget) return;
-    const coordinates = route.data?.coordinates.length
+    const baseCoordinates = route.data?.coordinates.length
       ? route.data.coordinates
       : providerLocation && routeTarget
         ? [providerLocation, routeTarget]
         : [routeTarget];
+    const coordinates = currentLocation ? [...baseCoordinates, currentLocation] : baseCoordinates;
     mapRef.current?.fitToCoordinates(coordinates, {
       animated: !reduceMotion,
       edgePadding: { top: insets.top + 82, right: 36, bottom: sheetHeight + 16, left: 36 },
@@ -148,6 +152,7 @@ export default function RescueMapScreen() {
     insets.top,
     mapReady,
     providerLocation,
+    currentLocation,
     reduceMotion,
     route.data?.coordinates,
     routeTarget,
@@ -240,6 +245,14 @@ export default function RescueMapScreen() {
             pinColor={Colors.primary}
           />
         ) : null}
+        {currentLocation ? (
+          <Marker
+            coordinate={currentLocation}
+            title={c.provider}
+            description={new Date(currentLocation.recordedAt).toLocaleTimeString()}
+            pinColor={tracking.data?.status === 'live' && !tracking.isError ? Colors.success : Colors.warning}
+          />
+        ) : null}
         {hasRoadRoute ? (
           <Polyline coordinates={route.data!.coordinates} strokeColor={Colors.primary} strokeWidth={6} />
         ) : null}
@@ -263,6 +276,9 @@ export default function RescueMapScreen() {
         style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}
       >
         <View style={styles.handle} />
+        {request.status === 'en_route' && (
+          <LiveTrackingStatus data={tracking.data} failed={tracking.isError} />
+        )}
         <View style={styles.statusRow}>
           <Ionicons
             name={

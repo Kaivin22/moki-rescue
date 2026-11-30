@@ -177,7 +177,7 @@ describe('operational SQL safety contracts (static, not database execution)', ()
           (match) => match[1],
         ),
       );
-    expect(tables).toHaveLength(35);
+    expect(tables).toHaveLength(36);
     const existence = verify.slice(0, verify.indexOf('MISSING_TABLES'));
     const rls = verify.slice(verify.indexOf('DECLARE\n  unprotected'), verify.indexOf('RLS_DISABLED_ON'));
     for (const name of tables) {

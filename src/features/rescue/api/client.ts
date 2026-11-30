@@ -34,6 +34,16 @@ export function isRescueConnectionError(error: unknown): boolean {
 }
 
 const ENGLISH_API_ERRORS: Record<string, string> = {
+  INVALID_USER_FILTER: 'Choose a valid account filter.',
+  USER_EMAIL_IN_USE: 'This email is already used by another account.',
+  INVALID_ACCOUNT_PHONE: 'Enter a valid Vietnamese contact phone number.',
+  USER_CHANGED: 'This account changed. Reload it before saving or deleting.',
+  USER_HAS_ACTIVE_WORK: 'Finish the open case or offer before locking or deleting this account.',
+  USER_AUTH_NOT_CONFIGURED: 'The backend is not configured to administer sign-in accounts.',
+  USER_AUTH_UPDATE_REJECTED:
+    'The sign-in update was rejected. Check for a duplicate email or reload the account.',
+  LIVE_LOCATION_INVALID: 'The GPS fix is old or inaccurate. Try getting your location again.',
+  LIVE_LOCATION_NOT_ACTIVE: 'This case changed. Location sharing has stopped.',
   FORBIDDEN: 'You do not have permission to perform this action.',
   PARTNER_CONFLICT: 'This shop or membership changed. Refresh before trying again.',
   PARTNER_NOT_FOUND: 'This shop application or invitation was not found.',
@@ -102,6 +112,7 @@ const ENGLISH_API_ERRORS: Record<string, string> = {
   INVALID_SERVICE_ICON: 'The rescue service icon is not supported by this app version.',
   REQUEST_NOT_FOUND: 'The rescue request was not found.',
   INVALID_CURSOR: 'The history cursor is incomplete. Refresh the list and try again.',
+  INVALID_STATISTICS_PERIOD: 'Choose a valid month or year for the statistics.',
   INVALID_INBOX: 'This moderation inbox is not supported.',
   INVALID_STATUS: 'This status filter is not valid for the selected inbox.',
   MODERATION_NOT_FOUND: 'This review, report, or quality alert no longer exists.',

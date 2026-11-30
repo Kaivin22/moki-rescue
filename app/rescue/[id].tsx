@@ -38,7 +38,8 @@ import { useRescueDetailsCopy } from '@/src/features/rescue/components/details/r
 import { rescueDetailsStyles as styles } from '@/src/features/rescue/components/details/rescueDetailsStyles';
 import { useDispatchRetry, useSupportAction } from '@/src/features/rescue/hooks/useRescueActions';
 import { useRescuePermissions } from '@/src/features/rescue/hooks/useRescuePermissions';
-import { useRequest, useRoadRoute } from '@/src/features/rescue/hooks/useRescueQueries';
+import { useRequest, useRoadRoute, useProviderTracking } from '@/src/features/rescue/hooks/useRescueQueries';
+import { LiveTrackingStatus } from '@/src/features/rescue/components/LiveTrackingStatus';
 import { rescueMapRegion } from '@/src/features/rescue/services/rescueDetailsPolicy';
 import { isLiveStatus } from '@/src/features/rescue/status';
 import { useAuthStore } from '@/src/stores/authStore';
@@ -53,6 +54,7 @@ export default function RescueDetailsScreen() {
   const role = profile?.role ?? 'customer';
   const permissions = useRescuePermissions(role, profile?.id, request);
   const providerLocation = request?.providerLocation ?? null;
+  const tracking = useProviderTracking(id, request?.status === 'en_route');
   const route = useRoadRoute(
     id,
     Boolean(request?.assignedProviderId && providerLocation && request && isLiveStatus(request.status)),
@@ -188,6 +190,9 @@ export default function RescueDetailsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <RescueJourney request={request} role={role} />
+        {request.status === 'en_route' && role === 'customer' && (
+          <LiveTrackingStatus data={tracking.data} failed={tracking.isError} />
+        )}
         {priorityActions ? caseActions : null}
         {screenMessage ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -213,6 +218,16 @@ export default function RescueDetailsScreen() {
           />
         ) : null}
         {request.status === 'cancelled' ? <CancellationSummary request={request} role={role} /> : null}
+        {request.status === 'completed' && request.review && role !== 'customer' ? (
+          <View style={journeyStyles.card}>
+            <Text style={journeyStyles.section}>{en ? 'Customer feedback' : 'Đánh giá của khách'}</Text>
+            <Text style={journeyStyles.metricValue}>{request.review.rating}/5</Text>
+            <Text selectable style={journeyStyles.body}>
+              {request.review.comment?.trim() ||
+                (en ? 'No written comment.' : 'Khách không để lại nhận xét.')}
+            </Text>
+          </View>
+        ) : null}
         {permissions.showReview && !footerTitle ? (
           <NavigationCard
             title={request.review ? c.editReview : c.review}

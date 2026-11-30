@@ -21,6 +21,7 @@ import {
   stopAllProviderBackgroundTracking,
   stopProviderBackgroundTracking,
 } from '@/src/features/rescue/services/backgroundLocation';
+import { synchronizeLiveLocation } from '@/src/features/rescue/services/liveLocation';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -61,6 +62,14 @@ function AuthBootstrap({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isHydrated && !userId) void stopAllProviderBackgroundTracking().catch(() => undefined);
+  }, [isHydrated, userId]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    const sync = () => void synchronizeLiveLocation(userId).catch(() => undefined);
+    sync();
+    const timer = setInterval(sync, 10_000);
+    return () => clearInterval(timer);
   }, [isHydrated, userId]);
 
   useEffect(() => {

@@ -32,7 +32,7 @@ const COPY = {
     notifications: 'Thông báo ca cứu hộ',
     privacy: 'Dữ liệu được xử lý thế nào',
     delete: 'Yêu cầu xóa tài khoản',
-    note: 'Moki Rescue không yêu cầu quyền danh bạ, micro hoặc truy cập vị trí nền trong bản Expo Go.',
+    note: 'Cứu hộ viên có thể chia sẻ vị trí khi đang đến khách. Vị trí nền cần bản app đã cài và quyền cho phép của thiết bị.',
     push: {
       unchecked: 'Chạm để kiểm tra',
       registered: 'Đã bật trên thiết bị này',
@@ -54,7 +54,7 @@ const COPY = {
     notifications: 'Rescue notifications',
     privacy: 'How your data is processed',
     delete: 'Request account deletion',
-    note: 'Moki Rescue does not request contacts, microphone, or background location access in Expo Go.',
+    note: 'Providers can share location while travelling to a customer. Background sharing requires an installed build and device permission.',
     push: {
       unchecked: 'Tap to check',
       registered: 'Enabled on this device',

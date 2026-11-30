@@ -65,6 +65,7 @@ export function useReviewActions(requestId: string) {
     Promise.all([
       client.invalidateQueries({ queryKey: ['rescue'] }),
       client.invalidateQueries({ queryKey: ['moderation'] }),
+      client.invalidateQueries({ queryKey: ['reviews'] }),
     ]);
   const save = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment?: string }) =>

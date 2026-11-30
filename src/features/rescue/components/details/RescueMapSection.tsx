@@ -7,6 +7,8 @@ import { type RescueMapRegion } from '@/src/features/rescue/services/rescueDetai
 import type { LocationPoint, RequestDetails, RoadRoute } from '@/src/types/rescue';
 import { useRescueDetailsCopy } from './rescueDetailsCopy';
 import { rescueDetailsStyles as styles } from './rescueDetailsStyles';
+import { useProviderTracking } from '../../hooks/useRescueQueries';
+import { rescueMapRegion } from '../../services/rescueDetailsPolicy';
 
 interface Props {
   request: RequestDetails;
@@ -27,6 +29,8 @@ export function RescueMapSection({
 }: Props) {
   const router = useRouter();
   const c = useRescueDetailsCopy();
+  const tracking = useProviderTracking(request.id, request.status === 'en_route');
+  const currentLocation = request.status === 'en_route' ? tracking.data?.location : null;
   return (
     <View
       style={
@@ -37,7 +41,7 @@ export function RescueMapSection({
     >
       <MapView
         style={StyleSheet.absoluteFill}
-        region={region}
+        region={rescueMapRegion(request, currentLocation ?? providerLocation) ?? region}
         mapPadding={{ top: embedded ? 16 : insetTop + 58, right: 16, bottom: 28, left: 16 }}
         toolbarEnabled={false}
         showsMyLocationButton={false}
@@ -64,6 +68,14 @@ export function RescueMapSection({
             title={c.departureMarker}
             description={request.providerTeamName ?? undefined}
             pinColor={Colors.primary}
+          />
+        ) : null}
+        {currentLocation ? (
+          <Marker
+            coordinate={currentLocation}
+            title={c.provider}
+            description={new Date(currentLocation.recordedAt).toLocaleTimeString()}
+            pinColor={tracking.data?.status === 'live' && !tracking.isError ? Colors.success : Colors.warning}
           />
         ) : null}
         {route?.coordinates?.length ? (

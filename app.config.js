@@ -130,10 +130,11 @@ export default {
         {
           locationWhenInUsePermission:
             'Moki Rescue dùng vị trí để chọn điểm cứu hộ hoặc khi cứu hộ viên chọn xuất phát từ vị trí hiện tại.',
-          locationAlwaysAndWhenInUsePermission: 'Moki Rescue không sử dụng vị trí trong nền.',
-          isIosBackgroundLocationEnabled: false,
-          isAndroidBackgroundLocationEnabled: false,
-          isAndroidForegroundServiceEnabled: false,
+          locationAlwaysAndWhenInUsePermission:
+            'Moki Rescue chia sẻ vị trí của cứu hộ viên với khách trong lúc đang đến điểm cứu hộ, kể cả khi mở ứng dụng dẫn đường.',
+          isIosBackgroundLocationEnabled: true,
+          isAndroidBackgroundLocationEnabled: true,
+          isAndroidForegroundServiceEnabled: true,
         },
       ],
       [

@@ -3,6 +3,8 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { googleMapsNavigationUrl, navigationDestination } from '@/src/features/rescue/services/navigation';
 import { isLiveStatus } from '@/src/features/rescue/status';
 import { NavigationTarget } from '../NavigationTarget';
+import { ProviderTrackingControl } from '../ProviderTrackingControl';
+import { startLiveLocation, stopLiveLocation } from '../../services/liveLocation';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { useI18n } from '@/src/i18n';
@@ -51,6 +53,14 @@ export function ProviderRescueActions({
         workType: nextWork,
         basePriceVnd: initialPrice,
       });
+      if (action === 'start_trip' && request.assignedProviderId) {
+        void startLiveLocation(request.id, request.assignedProviderId).catch(() =>
+          setMessage(
+            english ? 'Enable location sharing when ready.' : 'Bạn có thể bật chia sẻ vị trí khi sẵn sàng.',
+          ),
+        );
+      }
+      if (action === 'request_arrival' || action === 'request_completion') await stopLiveLocation();
     } catch (error) {
       setMessage(error instanceof ApiClientError ? error.message : c.stateError);
     }
@@ -71,6 +81,7 @@ export function ProviderRescueActions({
   };
   return (
     <View style={styles.actions}>
+      {request.status === 'en_route' && <ProviderTrackingControl requestId={request.id} />}
       {isLiveStatus(request.status) && !compact && <NavigationTarget request={request} />}
       {isLiveStatus(request.status) && (
         <AppButton
@@ -101,6 +112,11 @@ export function ProviderRescueActions({
             {english
               ? 'Initial estimate; any revised total needs customer approval.'
               : 'Giá ban đầu; tổng tiền thay đổi cần khách đồng ý.'}
+          </Text>
+          <Text style={styles.infoLabel}>
+            {english
+              ? 'Your location is shared with this customer while travelling, with your permission.'
+              : 'Khi bạn cho phép, vị trí được chia sẻ cho khách trong lúc di chuyển.'}
           </Text>
           <AppButton
             title={c.startTrip}
