@@ -1,6 +1,7 @@
+import { DataTable } from '@/src/components/layout/DataTable';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
@@ -64,9 +65,9 @@ const COPY = {
 } as const;
 
 export default function AuditLogScreen() {
+  const { desktop } = useResponsiveLayout();
   const c = useCopy(COPY);
   const english = useI18n((state) => state.language === 'en');
-  const [expanded, setExpanded] = useState<number | null>(null);
   const pageSize = 30;
   const logs = useInfiniteQuery({
     queryKey: ['rescue', 'audit-logs'],
@@ -88,7 +89,10 @@ export default function AuditLogScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.title} />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          desktop && { maxWidth: PageWidths.wide, width: '100%', alignSelf: 'center', padding: 32 },
+        ]}
         refreshControl={
           <RefreshControl refreshing={logs.isRefetching} onRefresh={() => void logs.refetch()} />
         }
@@ -96,43 +100,49 @@ export default function AuditLogScreen() {
         <Text style={styles.intro}>{c.intro}</Text>
         {logs.isError ? <Text style={styles.error}>{c.error}</Text> : null}
         {!logs.isLoading && entries.length === 0 ? <Text style={styles.intro}>{c.empty}</Text> : null}
-        {entries.map((entry) => (
-          <View key={entry.id} style={styles.card}>
-            <View style={styles.heading}>
-              <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
-              <Text style={styles.action}>{entry.action}</Text>
-            </View>
-            <Text style={styles.meta}>
-              {c.actor}: {entry.actorDisplayName ?? c.system}
-            </Text>
-            <Text style={styles.meta}>
-              {c.entity}: {(c.types as Record<string, string>)[entry.entityType] ?? entry.entityType}
-            </Text>
-            {entry.entityId ? (
-              <>
-                <Text selectable style={styles.meta}>
-                  {c.code}:{' '}
-                  {expanded === entry.id || entry.entityId.length <= 12
-                    ? entry.entityId
-                    : `${entry.entityId.slice(0, 8)}…`}
+        <DataTable
+          columns={[
+            { title: english ? 'Action' : 'Thao tác', flex: 2 },
+            { title: english ? 'Actor' : 'Người thực hiện' },
+            { title: english ? 'Record' : 'Đối tượng' },
+            { title: english ? 'Time' : 'Thời gian' },
+          ]}
+          rows={entries.map((entry) => ({
+            key: entry.id,
+            cells: [
+              auditLabel(entry.action, english),
+              entry.actorDisplayName ?? c.system,
+              (c.types as Record<string, string>)[entry.entityType] ?? (english ? 'Record' : 'Bản ghi'),
+              new Date(entry.createdAt).toLocaleString(english ? 'en-GB' : 'vi-VN'),
+            ],
+            mobile: (
+              <View key={entry.id} style={styles.card}>
+                <View style={styles.heading}>
+                  <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+                  <Text style={styles.action}>{auditLabel(entry.action, english)}</Text>
+                </View>
+                <Text style={styles.meta}>
+                  {c.actor}: {entry.actorDisplayName ?? c.system}
                 </Text>
-                {entry.entityId.length > 12 ? (
-                  <AppButton
-                    title={expanded === entry.id ? c.hide : c.details}
-                    variant="ghost"
-                    fullWidth={false}
-                    onPress={() => setExpanded(expanded === entry.id ? null : entry.id)}
-                  />
+                <Text style={styles.meta}>
+                  {c.entity}: {(c.types as Record<string, string>)[entry.entityType] ?? entry.entityType}
+                </Text>
+                {entry.entityId ? (
+                  <>
+                    <Text selectable style={styles.meta}>
+                      {c.code}: {entry.entityId.slice(0, 8)}…
+                    </Text>
+                  </>
                 ) : null}
-              </>
-            ) : null}
-            <Text style={styles.time}>
-              {new Date(entry.createdAt).toLocaleString(english ? 'en-GB' : 'vi-VN', {
-                timeZone: 'Asia/Ho_Chi_Minh',
-              })}
-            </Text>
-          </View>
-        ))}
+                <Text style={styles.time}>
+                  {new Date(entry.createdAt).toLocaleString(english ? 'en-GB' : 'vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                  })}
+                </Text>
+              </View>
+            ),
+          }))}
+        />
         {logs.hasNextPage ? (
           <AppButton
             title={c.loadMore}
@@ -164,3 +174,23 @@ const styles = StyleSheet.create({
   meta: { ...Typography.caption, color: Colors.textSecondary },
   time: { ...Typography.caption, color: Colors.textMuted },
 });
+
+function auditLabel(action: string, en: boolean) {
+  const labels: Record<string, [string, string]> = {
+    'account.deletion_requested': ['Yêu cầu xóa tài khoản', 'Account deletion requested'],
+    'account.lookup': ['Tra cứu tài khoản', 'Account lookup'],
+    'push_devices.revoked_all': ['Thu hồi thiết bị nhận thông báo', 'Notification devices revoked'],
+    'team.created': ['Thêm cửa hàng', 'Shop created'],
+    'team.details_updated': ['Sửa thông tin cửa hàng', 'Shop details updated'],
+    'team.verification.updated': ['Cập nhật xác minh', 'Verification updated'],
+    'team.capabilities.updated': ['Cập nhật dịch vụ của đội', 'Team services updated'],
+    'provider.details_updated': ['Sửa thông tin cứu hộ viên', 'Provider details updated'],
+    'dispatch.retry': ['Tìm lại cứu hộ viên', 'Dispatch retried'],
+    'dispatch.reassign': ['Điều phối lại ca', 'Case reassigned'],
+    'attention.resolved': ['Xử lý cảnh báo ca', 'Case alert resolved'],
+    'announcement.published': ['Gửi thông báo', 'Announcement published'],
+    'announcement.withdrawn': ['Thu hồi thông báo', 'Announcement withdrawn'],
+    'service_type.created': ['Thêm dịch vụ', 'Service created'],
+  };
+  return labels[action]?.[en ? 1 : 0] ?? (en ? 'Operational update' : 'Cập nhật vận hành');
+}

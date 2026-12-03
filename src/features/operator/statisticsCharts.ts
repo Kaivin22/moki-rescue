@@ -27,20 +27,21 @@ export function statusSlices(statistics: OperatorStatistics, english: boolean) {
   return groups;
 }
 
-export function pieDocument(slices: { count: number; color: string }[]) {
-  const total = slices.reduce((sum, item) => sum + item.count, 0);
-  let angle = -Math.PI / 2;
-  const shapes = slices
-    .filter((s) => s.count > 0)
-    .map((s) => {
-      if (s.count === total) return `<circle cx="100" cy="100" r="88" fill="${s.color}"/>`;
-      const start = angle;
-      angle += (s.count / total) * Math.PI * 2;
-      const x1 = 100 + 88 * Math.cos(start),
-        y1 = 100 + 88 * Math.sin(start);
-      const x2 = 100 + 88 * Math.cos(angle),
-        y2 = 100 + 88 * Math.sin(angle);
-      return `<path d="M100 100 L${x1} ${y1} A88 88 0 ${s.count / total > 0.5 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${s.color}" stroke="${Colors.cardBg}" stroke-width="2"/>`;
+export function statusSegments(slices: { key: string; count: number; color: string; label: string }[]) {
+  const total = slices.reduce((sum, slice) => sum + slice.count, 0);
+  return slices
+    .filter((slice) => slice.count > 0)
+    .map((slice, index, visible) => {
+      const start =
+        -Math.PI / 2 +
+        (visible.slice(0, index).reduce((sum, item) => sum + item.count, 0) / total) * Math.PI * 2;
+      const angle = start + (slice.count / total) * Math.PI * 2;
+      return {
+        ...slice,
+        percent: (slice.count / total) * 100,
+        start,
+        end: angle,
+        path: `M100 100 L${100 + 80 * Math.cos(start)} ${100 + 80 * Math.sin(start)} A80 80 0 ${slice.count / total > 0.5 ? 1 : 0} 1 ${100 + 80 * Math.cos(angle)} ${100 + 80 * Math.sin(angle)} Z`,
+      };
     });
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>html,body{margin:0;background:${Colors.cardBg};height:100%;display:flex;align-items:center;justify-content:center}svg{height:200px;width:200px}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${total ? shapes.join('') : `<circle cx="100" cy="100" r="88" fill="none" stroke="${Colors.border}" stroke-width="2"/>`}</svg></body></html>`;
 }

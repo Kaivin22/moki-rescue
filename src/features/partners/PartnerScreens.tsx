@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -66,7 +67,7 @@ function Choice({ checked, title, onPress }: { checked: boolean; title: string; 
       style={s.card}
     >
       <Text style={s.body}>
-        {checked ? '☑' : '☐'} {title}
+        <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={20} /> {title}
       </Text>
     </Pressable>
   );
@@ -88,7 +89,21 @@ function statusLabel(value: string, en: boolean) {
     revoked: 'Đã thu hồi',
     expired: 'Hết hạn',
   };
-  return en ? value : (labels[value] ?? value);
+  const english: Record<string, string> = {
+    pending: 'Pending response',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    verified: 'Verified',
+    suspended: 'Suspended',
+    active: 'Active',
+    left: 'Left shop',
+    accepted: 'Joined',
+    declined: 'Declined',
+    revoked: 'Revoked',
+    expired: 'Expired',
+    waiting_user: 'Awaiting user',
+  };
+  return (en ? english[value] : labels[value]) ?? (en ? 'Updating' : 'Đang cập nhật');
 }
 
 export function PartnerHomeScreen() {
@@ -201,7 +216,7 @@ export function ShopApplyScreen() {
         region={{ ...center, latitudeDelta: 0.08, longitudeDelta: 0.08 }}
         onPress={(e) => setPoint(e.nativeEvent.coordinate)}
       >
-        {point ? <Marker coordinate={point} title={name || (en ? 'Shop' : 'Cửa hàng')} /> : null}
+        {point ? <Marker kind="shop" coordinate={point} title={name || (en ? 'Shop' : 'Cửa hàng')} /> : null}
       </MapView>
       <Text style={s.body}>
         {point
@@ -316,6 +331,7 @@ function ApplicationDetail({ id }: { id: string }) {
             }}
           >
             <Marker
+              kind="shop"
               coordinate={{ latitude: item.latitude, longitude: item.longitude }}
               title={item.name}
               description={item.address}

@@ -1,8 +1,13 @@
+import { DataTable } from '@/src/components/layout/DataTable';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Disclosure } from '@/src/components/atoms/Disclosure';
+import { accountRole } from './accountsApi';
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
@@ -207,16 +212,36 @@ export function TeamRouteScreen({ section }: { section: ManagementSection }) {
       ? id
       : '';
   if (!teamId) return <Redirect href="/operator/teams" />;
-  return <TeamManagementScreen key={section + ':' + teamId} section={section} teamId={teamId} />;
+  const tab =
+    section === 'providers' || section === 'add-provider'
+      ? 'members'
+      : section === 'capabilities' || section === 'working-hours'
+        ? 'services'
+        : section === 'verification' || section === 'quality'
+          ? 'verification'
+          : 'details';
+  return (
+    <Redirect
+      href={{
+        pathname: '/operator/team/[id]',
+        params: { id: teamId, tab, ...(section === 'add-provider' ? { add: '1' } : {}) },
+      }}
+    />
+  );
 }
 
 export function TeamManagementScreen({
   section,
   teamId = '',
+  embedded = false,
+  onDone,
 }: {
   section: ManagementSection;
   teamId?: string;
+  embedded?: boolean;
+  onDone?: () => void;
 }) {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const profile = useAuthStore((state) => state.profile);
   const client = useQueryClient();
@@ -255,6 +280,7 @@ export function TeamManagementScreen({
     queryKey: rescueKeys.providers(selectedTeam),
     queryFn: () => rescueApi.providers(selectedTeam),
     enabled: Boolean(selectedTeam) && section === 'providers',
+    refetchInterval: section === 'providers' ? 15000 : false,
   });
 
   const refreshTeams = (teamId?: string) => {
@@ -292,7 +318,8 @@ export function TeamManagementScreen({
       setProviderPhone('');
       setVehicle('');
       refreshTeams(selectedTeam);
-      router.replace({ pathname: '/operator/team/[id]/providers', params: { id: selectedTeam } });
+      if (embedded) onDone?.();
+      else router.replace({ pathname: '/operator/team/[id]/providers', params: { id: selectedTeam } });
     },
   });
   const adminRole = useMutation({
@@ -301,6 +328,7 @@ export function TeamManagementScreen({
     onSuccess: () => {
       setAdminLoginPhone('');
       setAdminAccount(null);
+      void client.invalidateQueries({ queryKey: ['rescue', 'managed-accounts'] });
     },
   });
   const providerStatus = useMutation({
@@ -404,52 +432,53 @@ export function TeamManagementScreen({
       perform();
       return;
     }
-    Alert.alert(status === 'suspended' ? c.suspendProvider : c.markProviderLeft, c.providerStatusWarning, [
-      { text: c.no, style: 'cancel' },
-      {
-        text: status === 'suspended' ? c.suspendProvider : c.markProviderLeft,
-        style: 'destructive',
-        onPress: perform,
-      },
-    ]);
+    appDialog.alert(
+      status === 'suspended' ? c.suspendProvider : c.markProviderLeft,
+      c.providerStatusWarning,
+      [
+        { text: c.no, style: 'cancel' },
+        {
+          text: status === 'suspended' ? c.suspendProvider : c.markProviderLeft,
+          style: 'destructive',
+          onPress: perform,
+        },
+      ],
+    );
   };
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScreenHeader title={titles[section]} onBack={() => (router.canGoBack() ? router.back() : parent())} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        {section === 'teams' || section === 'admins' ? <Text style={styles.notice}>{c.notice}</Text> : null}
-        {teams.isLoading && section !== 'admins' && section !== 'create' ? (
-          <Text style={styles.muted}>{english ? 'Loading teams…' : 'Đang tải đội…'}</Text>
-        ) : null}
-        {selectedTeam && teams.isSuccess && !selectedTeamData ? (
-          <Text accessibilityRole="alert" style={styles.errorBox}>
-            {english ? 'Team not found.' : 'Không tìm thấy đội.'}
-          </Text>
-        ) : null}
-        {section === 'teams' ? (
-          <AppButton title={c.createSection} onPress={() => router.push('/operator/team-new')} />
-        ) : null}
-        {section === 'teams' && teams.isSuccess && teams.data.length === 0 ? (
-          <Text style={styles.muted}>
-            {english
-              ? 'No teams yet. Create a team to get started.'
-              : 'Chưa có đội. Chọn Tạo đội đối tác để bắt đầu.'}
-          </Text>
-        ) : null}
-        {ready && section === 'working-hours' ? <WorkingHoursEditor teamId={selectedTeam} /> : null}
-        {ready && section === 'team' ? (
-          <>
-            <Text style={styles.section}>{selectedTeamData?.name}</Text>
-            <ShopDetailsEditor teamId={selectedTeam} />
-            <Text style={styles.muted}>{selectedTeamData ? c[selectedTeamData.status] : ''}</Text>
-            {selectedTeamData ? (
-              <ShopLocationEditor key={selectedTeamData.id} team={selectedTeamData} />
-            ) : null}
+  const sectionContent = (
+    <>
+      {section === 'teams' || section === 'admins' ? (
+        <Disclosure title={english ? 'Management notes' : 'Lưu ý quản lý'}>
+          <Text style={styles.notice}>{c.notice}</Text>
+        </Disclosure>
+      ) : null}
+      {teams.isLoading && section !== 'admins' && section !== 'create' ? (
+        <Text style={styles.muted}>{english ? 'Loading teams…' : 'Đang tải đội…'}</Text>
+      ) : null}
+      {selectedTeam && teams.isSuccess && !selectedTeamData ? (
+        <Text accessibilityRole="alert" style={styles.errorBox}>
+          {english ? 'Team not found.' : 'Không tìm thấy đội.'}
+        </Text>
+      ) : null}
+      {section === 'teams' ? (
+        <AppButton title={c.createSection} onPress={() => router.push('/operator/team-new')} />
+      ) : null}
+      {section === 'teams' && teams.isSuccess && teams.data.length === 0 ? (
+        <Text style={styles.muted}>
+          {english
+            ? 'No teams yet. Create a team to get started.'
+            : 'Chưa có đội. Chọn Tạo đội đối tác để bắt đầu.'}
+        </Text>
+      ) : null}
+      {ready && section === 'working-hours' ? <WorkingHoursEditor teamId={selectedTeam} /> : null}
+      {ready && section === 'team' ? (
+        <>
+          <Text style={styles.section}>{selectedTeamData?.name}</Text>
+          <ShopDetailsEditor teamId={selectedTeam} />
+          <Text style={styles.muted}>{selectedTeamData ? c[selectedTeamData.status] : ''}</Text>
+          {selectedTeamData ? <ShopLocationEditor key={selectedTeamData.id} team={selectedTeamData} /> : null}
+          {!embedded && (
             <NavigationCard
               title={titles['working-hours']}
               icon="time-outline"
@@ -457,6 +486,8 @@ export function TeamManagementScreen({
                 router.push({ pathname: '/operator/team/[id]/working-hours', params: { id: selectedTeam } })
               }
             />
+          )}
+          {!embedded && (
             <NavigationCard
               title={c.roster}
               icon="people-outline"
@@ -464,6 +495,8 @@ export function TeamManagementScreen({
                 router.push({ pathname: '/operator/team/[id]/providers', params: { id: selectedTeam } })
               }
             />
+          )}
+          {!embedded && (
             <NavigationCard
               title={c.capabilities}
               icon="construct-outline"
@@ -471,6 +504,8 @@ export function TeamManagementScreen({
                 router.push({ pathname: '/operator/team/[id]/capabilities', params: { id: selectedTeam } })
               }
             />
+          )}
+          {!embedded && (
             <NavigationCard
               title={titles.verification}
               icon="shield-checkmark-outline"
@@ -478,6 +513,8 @@ export function TeamManagementScreen({
                 router.push({ pathname: '/operator/team/[id]/verification', params: { id: selectedTeam } })
               }
             />
+          )}
+          {!embedded && (
             <NavigationCard
               title={c.qualityTitle}
               icon="star-outline"
@@ -485,458 +522,530 @@ export function TeamManagementScreen({
                 router.push({ pathname: '/operator/team/[id]/quality', params: { id: selectedTeam } })
               }
             />
-          </>
-        ) : null}
-        {ready && section === 'providers' ? (
-          <AppButton
-            title={c.addSection}
-            onPress={() =>
-              router.push({ pathname: '/operator/team/[id]/provider-new', params: { id: selectedTeam } })
-            }
-          />
-        ) : null}
-        {section === 'providers' && providers.isLoading ? (
-          <Text style={styles.muted}>{english ? 'Loading providers…' : 'Đang tải cứu hộ viên…'}</Text>
-        ) : null}
-        {section === 'providers' && providers.isError ? (
-          <Text accessibilityRole="alert" style={styles.errorBox}>
-            {providers.error instanceof ApiClientError ? providers.error.message : c.actionError}
-          </Text>
-        ) : null}
-        {section === 'quality' && qualityReviews.isError ? (
-          <Text accessibilityRole="alert" style={styles.errorBox}>
-            {qualityReviews.error instanceof ApiClientError ? qualityReviews.error.message : c.actionError}
-          </Text>
-        ) : null}
-        {__DEV__ && ['teams', 'admins', 'add-provider'].includes(section) ? (
-          <Text style={styles.notice}>{c.testAccountNote}</Text>
-        ) : null}
-        {teams.isError ? (
-          <Text style={styles.errorBox} accessibilityRole="alert">
-            {teams.error instanceof ApiClientError ? teams.error.message : c.actionError}
-          </Text>
-        ) : null}
-        {message ? (
-          <Text style={styles.errorBox} accessibilityRole="alert">
-            {message}
-          </Text>
-        ) : null}
-        {ready && section === 'create' ? (
-          <>
-            <Text style={styles.section}>{c.createSection}</Text>
-            <View style={styles.card}>
-              <AppInput label={c.teamName} value={teamName} onChangeText={setTeamName} maxLength={120} />
-              <AppInput
-                label={c.partnerReference}
-                value={partnerReference}
-                onChangeText={(value) => setPartnerReference(value.toUpperCase())}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={80}
-                placeholder={c.partnerPlaceholder}
-              />
-              <AppInput
-                label={c.hotline}
-                value={hotline}
-                onChangeText={setHotline}
-                keyboardType="phone-pad"
-                maxLength={20}
-              />
-              <AppInput label={c.radius} value={radius} onChangeText={setRadius} keyboardType="decimal-pad" />
-              <AppButton title={c.create} onPress={() => void createTeam()} loading={create.isPending} />
-            </View>
-          </>
-        ) : null}
+          )}
+        </>
+      ) : null}
+      {ready && section === 'providers' && !embedded ? (
+        <AppButton
+          title={c.addSection}
+          onPress={() =>
+            router.push({ pathname: '/operator/team/[id]/provider-new', params: { id: selectedTeam } })
+          }
+        />
+      ) : null}
+      {section === 'providers' && providers.isLoading ? (
+        <Text style={styles.muted}>{english ? 'Loading providers…' : 'Đang tải cứu hộ viên…'}</Text>
+      ) : null}
+      {section === 'providers' && providers.isError ? (
+        <Text accessibilityRole="alert" style={styles.errorBox}>
+          {providers.error instanceof ApiClientError ? providers.error.message : c.actionError}
+        </Text>
+      ) : null}
+      {section === 'quality' && qualityReviews.isError ? (
+        <Text accessibilityRole="alert" style={styles.errorBox}>
+          {qualityReviews.error instanceof ApiClientError ? qualityReviews.error.message : c.actionError}
+        </Text>
+      ) : null}
+      {__DEV__ && ['teams', 'admins', 'add-provider'].includes(section) ? (
+        <Text style={styles.notice}>{c.testAccountNote}</Text>
+      ) : null}
+      {teams.isError ? (
+        <Text style={styles.errorBox} accessibilityRole="alert">
+          {teams.error instanceof ApiClientError ? teams.error.message : c.actionError}
+        </Text>
+      ) : null}
+      {message ? (
+        <Text style={styles.errorBox} accessibilityRole="alert">
+          {message}
+        </Text>
+      ) : null}
+      {ready && section === 'create' ? (
+        <>
+          <Text style={styles.section}>{c.createSection}</Text>
+          <View style={styles.card}>
+            <AppInput label={c.teamName} value={teamName} onChangeText={setTeamName} maxLength={120} />
+            <AppInput
+              label={c.partnerReference}
+              value={partnerReference}
+              onChangeText={(value) => setPartnerReference(value.toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={80}
+              placeholder={c.partnerPlaceholder}
+            />
+            <AppInput
+              label={c.hotline}
+              value={hotline}
+              onChangeText={setHotline}
+              keyboardType="phone-pad"
+              maxLength={20}
+            />
+            <AppInput label={c.radius} value={radius} onChangeText={setRadius} keyboardType="decimal-pad" />
+            <AppButton title={c.create} onPress={() => void createTeam()} loading={create.isPending} />
+          </View>
+        </>
+      ) : null}
 
-        {ready && section === 'teams' ? (
-          <>
-            <Text style={styles.section}>{c.teamList}</Text>
-            {(teams.data ?? []).map((team) => (
-              <View key={team.id} style={[styles.team, selectedTeam === team.id && styles.selected]}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${team.name}. ${c[team.status]}`}
-                  accessibilityState={{ selected: selectedTeam === team.id }}
-                  onPress={() => router.push({ pathname: '/operator/team/[id]', params: { id: team.id } })}
-                  style={styles.teamSelection}
-                >
-                  <View style={styles.flex}>
-                    <Text style={styles.teamName}>{team.name}</Text>
-                    <Text style={styles.muted}>
-                      {team.activeProviders} {c.providers} • {c[team.status]}
-                    </Text>
-                    <RatingBadge rating={team.rating} label={team.name} compact />
-                    <Text style={team.suspensionReviewRecommended ? styles.qualityDanger : styles.muted}>
-                      {c.warningCount}: {team.qualityWarningCount}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
-                </Pressable>
-                {team.status === 'verified' ? (
-                  <Pressable
-                    style={styles.inlineDanger}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${c.suspend}: ${team.name}`}
-                    onPress={() =>
-                      Alert.alert(c.suspendTitle, c.suspendBody, [
-                        { text: c.no, style: 'cancel' },
-                        {
-                          text: c.suspend,
-                          style: 'destructive',
-                          onPress: () => void suspendTeam(team.id),
-                        },
-                      ])
-                    }
-                  >
-                    <Text style={styles.inlineDangerText}>{c.suspend}</Text>
-                  </Pressable>
-                ) : null}
-                {team.activeQualityAlert ? (
-                  <Text
-                    style={
-                      team.activeQualityAlert.severity === 'critical'
-                        ? styles.qualityDanger
-                        : styles.qualityWarning
-                    }
-                  >
-                    {team.activeQualityAlert.status === 'open' ? c.qualitySignal : c.qualityWarning}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
-          </>
-        ) : null}
-
-        {ready && section === 'quality' ? (
-          <>
-            {selectedTeamData?.activeQualityAlert ? (
-              <View style={styles.qualityCard}>
-                <Text style={styles.section}>{c.qualityTitle}</Text>
-                <Text style={styles.teamName}>
-                  {selectedTeamData.activeQualityAlert.status === 'open' ? c.qualitySignal : c.qualityWarning}
-                </Text>
-                <Text style={styles.muted}>
-                  {c.qualityAverage}: {selectedTeamData.activeQualityAlert.averageRating.toFixed(2)} •{' '}
-                  {selectedTeamData.activeQualityAlert.ratingCount} {c.qualityReviews}
-                </Text>
-                {selectedTeamData.suspensionReviewRecommended ? (
-                  <Text style={styles.qualityDanger}>{c.reviewSuspension}</Text>
-                ) : null}
-                <NavigationCard
-                  title={english ? 'Inspect quality alert' : 'Xem và xử lý cảnh báo'}
-                  icon="warning-outline"
-                  onPress={() =>
-                    router.push(`/operator/quality-alerts/${selectedTeamData.activeQualityAlert!.id}` as Href)
-                  }
-                />
-              </View>
-            ) : null}
-
-            {selectedTeamData ? (
-              <View style={styles.card}>
-                <Text style={styles.section}>{c.recentReviews}</Text>
-                <NavigationCard
-                  title={english ? 'All customer reviews' : 'Danh sách đánh giá toàn hệ thống'}
-                  icon="star-outline"
-                  onPress={() => router.push('/operator/reviews' as Href)}
-                />
-                {qualityReviews.isLoading ? (
-                  <Text style={styles.muted}>{english ? 'Loading reviews…' : 'Đang tải đánh giá…'}</Text>
-                ) : null}
-                {qualityReviews.isError ? (
+      {ready && section === 'teams' ? (
+        <>
+          <Text style={styles.section}>{c.teamList}</Text>
+          <DataTable
+            columns={[
+              { title: english ? 'Shop' : 'Cửa hàng', flex: 2 },
+              { title: english ? 'Address' : 'Địa chỉ', flex: 2 },
+              { title: english ? 'Status' : 'Trạng thái' },
+              { title: english ? 'Providers' : 'Cứu hộ viên' },
+              { title: english ? 'Actions' : 'Thao tác' },
+            ]}
+            rows={(teams.data ?? []).map((team) => ({
+              key: team.id,
+              cells: [
+                team.name,
+                team.baseAddress ?? '—',
+                c[team.status],
+                String(team.activeProviders),
+                <View key="actions" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                   <AppButton
-                    title={english ? 'Could not load reviews — Retry' : 'Không tải được đánh giá — Thử lại'}
-                    onPress={() => void qualityReviews.refetch()}
+                    key="cell-4"
+                    title={english ? 'Open' : 'Mở quản lý'}
+                    size="sm"
+                    variant="outline"
+                    fullWidth={false}
+                    onPress={() => router.push({ pathname: '/operator/team/[id]', params: { id: team.id } })}
                   />
-                ) : null}
-                {(qualityReviews.data ?? []).map((review) => (
-                  <View key={review.id} style={[styles.reviewRow, review.hidden && styles.reviewHidden]}>
-                    <View style={styles.reviewHeading}>
-                      <View style={styles.stars}>
-                        {[1, 2, 3, 4, 5].map((value) => (
-                          <Ionicons
-                            key={value}
-                            name={value <= review.rating ? 'star' : 'star-outline'}
-                            size={17}
-                            color={Colors.accentDark}
-                          />
-                        ))}
-                      </View>
+                  {team.status === 'verified' && (
+                    <AppButton
+                      title={c.suspend}
+                      size="sm"
+                      variant="outline"
+                      fullWidth={false}
+                      onPress={() =>
+                        appDialog.alert(c.suspendTitle, c.suspendBody, [
+                          { text: c.no, style: 'cancel' },
+                          { text: c.suspend, style: 'destructive', onPress: () => suspendTeam(team.id) },
+                        ])
+                      }
+                    />
+                  )}
+                </View>,
+              ],
+              mobile: (
+                <View key={team.id} style={[styles.team, selectedTeam === team.id && styles.selected]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${team.name}. ${c[team.status]}`}
+                    accessibilityState={{ selected: selectedTeam === team.id }}
+                    onPress={() => router.push({ pathname: '/operator/team/[id]', params: { id: team.id } })}
+                    style={styles.teamSelection}
+                  >
+                    <View style={styles.flex}>
+                      <Text style={styles.teamName}>{team.name}</Text>
                       <Text style={styles.muted}>
-                        {c.reviewBy}: {review.providerName}
+                        {team.activeProviders} {c.providers} • {c[team.status]}
+                      </Text>
+                      <RatingBadge rating={team.rating} label={team.name} compact />
+                      <Text style={team.suspensionReviewRecommended ? styles.qualityDanger : styles.muted}>
+                        {c.warningCount}: {team.qualityWarningCount}
                       </Text>
                     </View>
-                    {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
-                    {review.hidden ? <Text style={styles.qualityDanger}>{c.hiddenReview}</Text> : null}
-                    <AppButton
-                      title={english ? 'Review details / moderation' : 'Chi tiết / kiểm duyệt đánh giá'}
-                      variant="ghost"
-                      onPress={() => router.push(`/operator/reviews/${review.id}` as Href)}
-                    />
-                  </View>
-                ))}
-                {qualityReviews.isSuccess && qualityReviews.data.length === 0 ? (
-                  <Text style={styles.muted}>{c.noReviews}</Text>
-                ) : null}
-              </View>
-            ) : null}
-          </>
-        ) : null}
-
-        {ready && section === 'capabilities' ? (
-          <>
-            <Text style={styles.section}>{c.capabilities}</Text>
-            {services.isLoading ? (
-              <Text style={styles.muted}>{english ? 'Loading services…' : 'Đang tải dịch vụ…'}</Text>
-            ) : null}
-            {services.isError ? (
-              <>
-                <Text accessibilityRole="alert" style={styles.errorBox}>
-                  {english ? 'Could not load services.' : 'Không tải được danh sách dịch vụ.'}
-                </Text>
-                <AppButton
-                  title={english ? 'Try again' : 'Thử lại'}
-                  variant="outline"
-                  onPress={() => void services.refetch()}
-                />
-              </>
-            ) : null}
-            <View style={styles.card}>
-              <View style={styles.chips}>
-                {(services.data ?? []).map((service) => {
-                  const active = capabilities.includes(service.code);
-                  return (
+                    <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
+                  </Pressable>
+                  {team.status === 'verified' ? (
                     <Pressable
-                      key={service.code}
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={english ? service.labelEn : service.labelVi}
-                      accessibilityState={{ checked: active }}
+                      style={styles.inlineDanger}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${c.suspend}: ${team.name}`}
                       onPress={() =>
-                        setCapabilities(
-                          active
-                            ? capabilities.filter((code) => code !== service.code)
-                            : [...capabilities, service.code],
-                        )
+                        appDialog.alert(c.suspendTitle, c.suspendBody, [
+                          { text: c.no, style: 'cancel' },
+                          {
+                            text: c.suspend,
+                            style: 'destructive',
+                            onPress: () => void suspendTeam(team.id),
+                          },
+                        ])
                       }
-                      style={[styles.chip, active && styles.chipActive]}
                     >
-                      <Ionicons
-                        name={active ? 'checkbox' : 'square-outline'}
-                        size={18}
-                        color={Colors.primary}
-                      />
-                      <Text style={styles.chipText}>
-                        {english ? service.labelEn : service.labelVi}
-                        {service.active ? '' : english ? ' (disabled)' : ' (đang tắt)'}
-                      </Text>
+                      <Text style={styles.inlineDangerText}>{c.suspend}</Text>
                     </Pressable>
-                  );
-                })}
-              </View>
-              <AppButton
-                title={c.saveCapabilities}
-                disabled={!selectedTeam || !services.isSuccess || capabilities.length === 0}
-                loading={saveCapabilities.isPending}
-                onPress={() => {
-                  setMessage(null);
-                  void saveCapabilities
-                    .mutateAsync({ teamId: selectedTeam, codes: capabilities })
-                    .catch(report);
-                }}
-              />
-            </View>
-          </>
-        ) : null}
-
-        {ready && section === 'add-provider' ? (
-          <>
-            <Text style={styles.section}>{c.addSection}</Text>
-            <View style={styles.card}>
-              <Text style={styles.notice}>{c.accountNote}</Text>
-              <AccountSearch
-                label={c.loginPhone}
-                button={c.lookup}
-                value={providerLoginPhone}
-                account={providerAccount}
-                found={c.accountFound}
-                role={c.accountRole}
-                onChange={(value) => {
-                  setProviderLoginPhone(value);
-                  setProviderAccount(null);
-                }}
-                onSearch={() => void lookupAccount(providerLoginPhone, setProviderAccount)}
-              />
-              <AppInput
-                label={c.workName}
-                value={providerName}
-                onChangeText={setProviderName}
-                maxLength={80}
-              />
-              <AppInput
-                label={c.workPhone}
-                value={providerPhone}
-                onChangeText={setProviderPhone}
-                keyboardType="phone-pad"
-                maxLength={20}
-                placeholder={c.phonePlaceholder}
-              />
-              <Text style={styles.muted}>{c.phoneNote}</Text>
-              <AppInput
-                label={c.vehicle}
-                value={vehicle}
-                onChangeText={setVehicle}
-                maxLength={80}
-                placeholder={c.vehiclePlaceholder}
-              />
-              <AppButton
-                title={c.grantProvider}
-                onPress={() => void assign()}
-                loading={addProvider.isPending}
-              />
-            </View>
-          </>
-        ) : null}
-
-        {ready && section === 'providers' ? (
-          <>
-            {selectedTeam ? (
-              <View style={styles.card}>
-                <Text style={styles.section}>{c.roster}</Text>
-                <AppButton
-                  title={english ? 'Open provider approvals' : 'Mở danh sách duyệt cứu hộ viên'}
-                  variant="outline"
-                  onPress={() => router.push('/operator/providers' as Href)}
-                />
-                {(providers.data ?? []).map((provider) => (
-                  <View key={provider.userId} style={styles.reviewRow}>
-                    <Text style={styles.teamName}>{provider.displayName}</Text>
-                    <Text style={styles.muted}>{provider.contactPhone}</Text>
-                    <ProviderDetailsEditor teamId={selectedTeam} provider={provider} />
-                    {provider.rescueVehicleLabel ? (
-                      <Text style={styles.muted}>{provider.rescueVehicleLabel}</Text>
-                    ) : null}
-                    <Text style={provider.status === 'active' ? styles.providerActive : styles.qualityDanger}>
-                      {provider.status === 'active'
-                        ? c.providerActive
-                        : provider.status === 'pending'
-                          ? english
-                            ? 'Awaiting approval'
-                            : 'Chờ duyệt'
-                          : provider.status === 'rejected'
-                            ? english
-                              ? 'Rejected'
-                              : 'Đã từ chối'
-                            : provider.status === 'suspended'
-                              ? c.providerSuspended
-                              : c.providerLeft}
-                      {provider.available ? ` • ${c.providerAvailable}` : ''}
+                  ) : null}
+                  {team.activeQualityAlert ? (
+                    <Text
+                      style={
+                        team.activeQualityAlert.severity === 'critical'
+                          ? styles.qualityDanger
+                          : styles.qualityWarning
+                      }
+                    >
+                      {team.activeQualityAlert.status === 'open' ? c.qualitySignal : c.qualityWarning}
                     </Text>
-                    {provider.status === 'pending' ? null : provider.status !== 'active' ? (
-                      <AppButton
-                        title={c.activateProvider}
-                        variant="outline"
-                        loading={providerStatus.isPending}
-                        onPress={() => updateProviderStatus(provider.userId, 'active')}
-                      />
-                    ) : (
-                      <AppButton
-                        title={c.suspendProvider}
-                        variant="outline"
-                        loading={providerStatus.isPending}
-                        onPress={() => updateProviderStatus(provider.userId, 'suspended')}
-                      />
-                    )}
-                    {provider.status !== 'left' && provider.status !== 'pending' ? (
-                      <AppButton
-                        title={c.markProviderLeft}
-                        variant="ghost"
-                        disabled={providerStatus.isPending}
-                        onPress={() => updateProviderStatus(provider.userId, 'left')}
-                      />
-                    ) : null}
-                  </View>
-                ))}
-                {providers.isSuccess && providers.data.length === 0 ? (
-                  <Text style={styles.muted}>{c.noProviders}</Text>
-                ) : null}
-              </View>
-            ) : null}
-          </>
-        ) : null}
+                  ) : null}
+                </View>
+              ),
+            }))}
+          />
+        </>
+      ) : null}
 
-        {ready && section === 'verification' ? (
-          <>
-            {selectedTeam ? (
-              <PartnerVerificationEditor
-                teamId={selectedTeam}
-                onChanged={() => refreshTeams(selectedTeam)}
-                onError={setMessage}
-              />
-            ) : null}
-          </>
-        ) : null}
-
-        {ready && section === 'admins' ? (
-          <>
-            <Text style={styles.section}>{c.adminSection}</Text>
-            <View style={styles.card}>
-              <AccountSearch
-                label={c.loginPhone}
-                button={c.lookup}
-                value={adminLoginPhone}
-                account={adminAccount}
-                found={c.accountFound}
-                role={c.accountRole}
-                onChange={(value) => {
-                  setAdminLoginPhone(value);
-                  setAdminAccount(null);
-                }}
-                onSearch={() => void lookupAccount(adminLoginPhone, setAdminAccount)}
-              />
-              <AppButton
-                title={c.grantAdmin}
-                variant="outline"
-                disabled={!adminAccount}
-                loading={adminRole.isPending}
+      {ready && section === 'quality' ? (
+        <>
+          {selectedTeamData?.activeQualityAlert ? (
+            <View style={styles.qualityCard}>
+              <Text style={styles.section}>{c.qualityTitle}</Text>
+              <Text style={styles.teamName}>
+                {selectedTeamData.activeQualityAlert.status === 'open' ? c.qualitySignal : c.qualityWarning}
+              </Text>
+              <Text style={styles.muted}>
+                {c.qualityAverage}: {selectedTeamData.activeQualityAlert.averageRating.toFixed(2)} •{' '}
+                {selectedTeamData.activeQualityAlert.ratingCount} {c.qualityReviews}
+              </Text>
+              {selectedTeamData.suspensionReviewRecommended ? (
+                <Text style={styles.qualityDanger}>{c.reviewSuspension}</Text>
+              ) : null}
+              <NavigationCard
+                title={english ? 'Inspect quality alert' : 'Xem và xử lý cảnh báo'}
+                icon="warning-outline"
                 onPress={() =>
-                  Alert.alert(c.grantAdminTitle, c.grantAdminBody, [
-                    { text: c.no, style: 'cancel' },
-                    {
-                      text: c.grantAdmin,
-                      onPress: () =>
-                        adminAccount
-                          ? void adminRole
-                              .mutateAsync({ userId: adminAccount.id, role: 'admin' })
-                              .catch(report)
-                          : undefined,
-                    },
-                  ])
-                }
-              />
-              <AppButton
-                title={c.revokeAdmin}
-                variant="outline"
-                disabled={!adminAccount}
-                loading={adminRole.isPending}
-                onPress={() =>
-                  Alert.alert(c.revokeTitle, c.revokeBody, [
-                    { text: c.no, style: 'cancel' },
-                    {
-                      text: c.revokeAdmin,
-                      style: 'destructive',
-                      onPress: () =>
-                        adminAccount
-                          ? void adminRole
-                              .mutateAsync({ userId: adminAccount.id, role: 'customer' })
-                              .catch(report)
-                          : undefined,
-                    },
-                  ])
+                  router.push(`/operator/quality-alerts/${selectedTeamData.activeQualityAlert!.id}` as Href)
                 }
               />
             </View>
-          </>
-        ) : null}
+          ) : null}
+
+          {selectedTeamData ? (
+            <View style={styles.card}>
+              <Text style={styles.section}>{c.recentReviews}</Text>
+              <NavigationCard
+                title={english ? 'All customer reviews' : 'Danh sách đánh giá toàn hệ thống'}
+                icon="star-outline"
+                onPress={() => router.push('/operator/reviews' as Href)}
+              />
+              {qualityReviews.isLoading ? (
+                <Text style={styles.muted}>{english ? 'Loading reviews…' : 'Đang tải đánh giá…'}</Text>
+              ) : null}
+              {qualityReviews.isError ? (
+                <AppButton
+                  title={english ? 'Could not load reviews — Retry' : 'Không tải được đánh giá — Thử lại'}
+                  onPress={() => void qualityReviews.refetch()}
+                />
+              ) : null}
+              {(qualityReviews.data ?? []).map((review) => (
+                <View key={review.id} style={[styles.reviewRow, review.hidden && styles.reviewHidden]}>
+                  <View style={styles.reviewHeading}>
+                    <View style={styles.stars}>
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <Ionicons
+                          key={value}
+                          name={value <= review.rating ? 'star' : 'star-outline'}
+                          size={17}
+                          color={Colors.accentDark}
+                        />
+                      ))}
+                    </View>
+                    <Text style={styles.muted}>
+                      {c.reviewBy}: {review.providerName}
+                    </Text>
+                  </View>
+                  {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                  {review.hidden ? <Text style={styles.qualityDanger}>{c.hiddenReview}</Text> : null}
+                  <AppButton
+                    title={english ? 'Review details / moderation' : 'Chi tiết / kiểm duyệt đánh giá'}
+                    variant="ghost"
+                    onPress={() => router.push(`/operator/reviews/${review.id}` as Href)}
+                  />
+                </View>
+              ))}
+              {qualityReviews.isSuccess && qualityReviews.data.length === 0 ? (
+                <Text style={styles.muted}>{c.noReviews}</Text>
+              ) : null}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {ready && section === 'capabilities' ? (
+        <>
+          <Text style={styles.section}>{c.capabilities}</Text>
+          {services.isLoading ? (
+            <Text style={styles.muted}>{english ? 'Loading services…' : 'Đang tải dịch vụ…'}</Text>
+          ) : null}
+          {services.isError ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.errorBox}>
+                {english ? 'Could not load services.' : 'Không tải được danh sách dịch vụ.'}
+              </Text>
+              <AppButton
+                title={english ? 'Try again' : 'Thử lại'}
+                variant="outline"
+                onPress={() => void services.refetch()}
+              />
+            </>
+          ) : null}
+          <View style={styles.card}>
+            <View style={styles.chips}>
+              {(services.data ?? []).map((service) => {
+                const active = capabilities.includes(service.code);
+                return (
+                  <Pressable
+                    key={service.code}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={english ? service.labelEn : service.labelVi}
+                    accessibilityState={{ checked: active }}
+                    onPress={() =>
+                      setCapabilities(
+                        active
+                          ? capabilities.filter((code) => code !== service.code)
+                          : [...capabilities, service.code],
+                      )
+                    }
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Ionicons
+                      name={active ? 'checkbox' : 'square-outline'}
+                      size={18}
+                      color={Colors.primary}
+                    />
+                    <Text style={styles.chipText}>
+                      {english ? service.labelEn : service.labelVi}
+                      {service.active ? '' : english ? ' (disabled)' : ' (đang tắt)'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppButton
+              title={c.saveCapabilities}
+              disabled={!selectedTeam || !services.isSuccess || capabilities.length === 0}
+              loading={saveCapabilities.isPending}
+              onPress={() => {
+                setMessage(null);
+                void saveCapabilities
+                  .mutateAsync({ teamId: selectedTeam, codes: capabilities })
+                  .catch(report);
+              }}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {ready && section === 'add-provider' ? (
+        <>
+          <Text style={styles.section}>{c.addSection}</Text>
+          <View style={styles.card}>
+            <Text style={styles.notice}>{c.accountNote}</Text>
+            <AccountSearch
+              label={c.loginPhone}
+              button={c.lookup}
+              value={providerLoginPhone}
+              account={providerAccount}
+              found={c.accountFound}
+              role={c.accountRole}
+              onChange={(value) => {
+                setProviderLoginPhone(value);
+                setProviderAccount(null);
+              }}
+              onSearch={() => void lookupAccount(providerLoginPhone, setProviderAccount)}
+            />
+            <AppInput label={c.workName} value={providerName} onChangeText={setProviderName} maxLength={80} />
+            <AppInput
+              label={c.workPhone}
+              value={providerPhone}
+              onChangeText={setProviderPhone}
+              keyboardType="phone-pad"
+              maxLength={20}
+              placeholder={c.phonePlaceholder}
+            />
+            <Text style={styles.muted}>{c.phoneNote}</Text>
+            <AppInput
+              label={c.vehicle}
+              value={vehicle}
+              onChangeText={setVehicle}
+              maxLength={80}
+              placeholder={c.vehiclePlaceholder}
+            />
+            <AppButton
+              title={c.grantProvider}
+              onPress={() => void assign()}
+              loading={addProvider.isPending}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {ready && section === 'providers' ? (
+        <>
+          {selectedTeam ? (
+            <View style={styles.card}>
+              <Text style={styles.section}>{c.roster}</Text>
+              <AppButton
+                title={english ? 'Open provider approvals' : 'Mở danh sách duyệt cứu hộ viên'}
+                variant="outline"
+                onPress={() => router.push('/operator/providers' as Href)}
+              />
+              {(providers.data ?? []).map((provider) => (
+                <View key={provider.userId} style={styles.reviewRow}>
+                  <Text style={styles.teamName}>{provider.displayName}</Text>
+                  <Text style={styles.muted}>{provider.contactPhone}</Text>
+                  <Text style={styles.muted}>
+                    {provider.available
+                      ? english
+                        ? 'Ready'
+                        : 'Sẵn sàng nhận ca'
+                      : english
+                        ? 'Not ready'
+                        : 'Chưa sẵn sàng'}
+                  </Text>
+                  <AppButton
+                    title={english ? 'Call provider' : 'Gọi cứu hộ viên'}
+                    variant="outline"
+                    fullWidth={false}
+                    disabled={!normalizeVietnamesePhone(provider.contactPhone ?? '')}
+                    onPress={() => {
+                      const phone = normalizeVietnamesePhone(provider.contactPhone ?? '');
+                      if (phone) void Linking.openURL('tel:' + phone).catch(report);
+                    }}
+                  />
+                  <Disclosure title={english ? 'Edit provider' : 'Chỉnh sửa cứu hộ viên'}>
+                    <ProviderDetailsEditor teamId={selectedTeam} provider={provider} />
+                  </Disclosure>
+                  {provider.rescueVehicleLabel ? (
+                    <Text style={styles.muted}>{provider.rescueVehicleLabel}</Text>
+                  ) : null}
+                  <Text style={provider.status === 'active' ? styles.providerActive : styles.qualityDanger}>
+                    {provider.status === 'active'
+                      ? c.providerActive
+                      : provider.status === 'pending'
+                        ? english
+                          ? 'Awaiting approval'
+                          : 'Chờ duyệt'
+                        : provider.status === 'rejected'
+                          ? english
+                            ? 'Rejected'
+                            : 'Đã từ chối'
+                          : provider.status === 'suspended'
+                            ? c.providerSuspended
+                            : c.providerLeft}
+                    {provider.available ? ` • ${c.providerAvailable}` : ''}
+                  </Text>
+                  {provider.status === 'pending' ? null : provider.status !== 'active' ? (
+                    <AppButton
+                      title={c.activateProvider}
+                      variant="outline"
+                      loading={providerStatus.isPending}
+                      onPress={() => updateProviderStatus(provider.userId, 'active')}
+                    />
+                  ) : (
+                    <AppButton
+                      title={c.suspendProvider}
+                      variant="outline"
+                      loading={providerStatus.isPending}
+                      onPress={() => updateProviderStatus(provider.userId, 'suspended')}
+                    />
+                  )}
+                  {provider.status !== 'left' && provider.status !== 'pending' ? (
+                    <AppButton
+                      title={c.markProviderLeft}
+                      variant="ghost"
+                      disabled={providerStatus.isPending}
+                      onPress={() => updateProviderStatus(provider.userId, 'left')}
+                    />
+                  ) : null}
+                </View>
+              ))}
+              {providers.isSuccess && providers.data.length === 0 ? (
+                <Text style={styles.muted}>{c.noProviders}</Text>
+              ) : null}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {ready && section === 'verification' ? (
+        <>
+          {selectedTeam ? (
+            <PartnerVerificationEditor
+              teamId={selectedTeam}
+              onChanged={() => refreshTeams(selectedTeam)}
+              onError={setMessage}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {ready && section === 'admins' ? (
+        <>
+          <Text style={styles.section}>{c.adminSection}</Text>
+          <View style={styles.card}>
+            <AccountSearch
+              label={c.loginPhone}
+              button={c.lookup}
+              value={adminLoginPhone}
+              account={adminAccount}
+              found={c.accountFound}
+              role={c.accountRole}
+              onChange={(value) => {
+                setAdminLoginPhone(value);
+                setAdminAccount(null);
+              }}
+              onSearch={() => void lookupAccount(adminLoginPhone, setAdminAccount)}
+            />
+            <AppButton
+              title={c.grantAdmin}
+              variant="outline"
+              disabled={!adminAccount}
+              loading={adminRole.isPending}
+              onPress={() =>
+                appDialog.alert(c.grantAdminTitle, c.grantAdminBody, [
+                  { text: c.no, style: 'cancel' },
+                  {
+                    text: c.grantAdmin,
+                    onPress: () =>
+                      adminAccount
+                        ? void adminRole.mutateAsync({ userId: adminAccount.id, role: 'admin' }).catch(report)
+                        : undefined,
+                  },
+                ])
+              }
+            />
+            <AppButton
+              title={c.revokeAdmin}
+              variant="outline"
+              disabled={!adminAccount}
+              loading={adminRole.isPending}
+              onPress={() =>
+                appDialog.alert(c.revokeTitle, c.revokeBody, [
+                  { text: c.no, style: 'cancel' },
+                  {
+                    text: c.revokeAdmin,
+                    style: 'destructive',
+                    onPress: () =>
+                      adminAccount
+                        ? void adminRole
+                            .mutateAsync({ userId: adminAccount.id, role: 'customer' })
+                            .catch(report)
+                        : undefined,
+                  },
+                ])
+              }
+            />
+          </View>
+        </>
+      ) : null}
+    </>
+  );
+  if (embedded) return <View style={{ gap: 16 }}>{sectionContent}</View>;
+  return (
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <ScreenHeader title={titles[section]} onBack={() => (router.canGoBack() ? router.back() : parent())} />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { maxWidth: PageWidths.wide, width: '100%', alignSelf: 'center', padding: 32 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        {sectionContent}
       </ScrollView>
     </SafeAreaView>
   );
@@ -961,6 +1070,7 @@ function AccountSearch({
   onChange: (value: string) => void;
   onSearch: () => void;
 }) {
+  const en = useI18n((state) => state.language === 'en');
   return (
     <>
       <AppInput label={label} value={value} onChangeText={onChange} keyboardType="phone-pad" maxLength={20} />
@@ -973,7 +1083,7 @@ function AccountSearch({
               {found}: {account.displayName}
             </Text>
             <Text style={styles.muted}>
-              {role}: {account.role}
+              {role}: {accountRole(account.role, en)}
             </Text>
           </View>
         </View>

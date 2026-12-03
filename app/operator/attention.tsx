@@ -1,12 +1,16 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
+import { ContentDialog } from '@/src/components/atoms/ConfirmDialog';
+import { RefreshAction } from '@/src/components/atoms/RefreshAction';
 import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
+import { DataTable } from '@/src/components/layout/DataTable';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
 import { ApiClientError } from '@/src/features/rescue/api/client';
@@ -19,6 +23,10 @@ import type { AttentionFlag } from '@/src/types/rescue';
 const COPY = {
   vi: {
     title: 'Ca cần chú ý',
+    service: 'Dịch vụ',
+    alert: 'Cảnh báo',
+    time: 'Thời điểm',
+    actions: 'Thao tác',
     body: 'Chỉ cảnh báo chưa xử lý được hiển thị. Mở ca để kiểm tra diễn biến trước khi đóng cảnh báo.',
     loadingError: 'Không tải được hàng đợi cảnh báo.',
     empty: 'Không có ca nào đang cần xử lý.',
@@ -47,6 +55,10 @@ const COPY = {
   },
   en: {
     title: 'Requests needing attention',
+    service: 'Service',
+    alert: 'Alert',
+    time: 'Time',
+    actions: 'Actions',
     body: 'Only unresolved alerts are shown. Review the request timeline before resolving an alert.',
     loadingError: 'Could not load the attention queue.',
     empty: 'There are no requests requiring action.',
@@ -76,6 +88,7 @@ const COPY = {
 } as const;
 
 export default function AttentionQueueScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const c = useCopy(COPY);
   const client = useQueryClient();
@@ -111,12 +124,47 @@ export default function AttentionQueueScreen() {
       setMessage(error instanceof ApiClientError ? error.message : c.resolveError);
     }
   };
+  const selectedFlag = flags.data?.find((flag) => flag.id === selected);
+  const flagLabel = (flag: AttentionFlag) => c.codes[flag.code as keyof typeof c.codes] ?? c.title;
+  const actions = (flag: AttentionFlag) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <AppButton
+        title={c.openRequest}
+        size="sm"
+        fullWidth={false}
+        variant="outline"
+        onPress={() => router.push(`/rescue/${flag.requestId}`)}
+      />
+      {!needsCompletionDecision(flag.code, flag.requestStatus) && (
+        <AppButton
+          title={c.resolve}
+          size="sm"
+          fullWidth={false}
+          onPress={() => {
+            setMessage(null);
+            setNote('');
+            setSelected(flag.id);
+          }}
+        />
+      )}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScreenHeader title={c.title} />
+      <ScreenHeader
+        title={c.title}
+        rightAction={
+          desktop ? (
+            <RefreshAction onPress={() => void flags.refetch()} busy={flags.isRefetching} />
+          ) : undefined
+        }
+      />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          desktop && { maxWidth: PageWidths.wide, width: '100%', alignSelf: 'center', padding: 32 },
+        ]}
         refreshControl={
           <RefreshControl refreshing={flags.isRefetching} onRefresh={() => void flags.refetch()} />
         }
@@ -125,55 +173,73 @@ export default function AttentionQueueScreen() {
         <Text style={styles.body}>{c.body}</Text>
         {flags.isError ? <Text style={styles.error}>{c.loadingError}</Text> : null}
         {!flags.isLoading && flags.data?.length === 0 ? <Text style={styles.body}>{c.empty}</Text> : null}
-        {(flags.data ?? []).map((flag) => (
-          <View key={flag.id} style={styles.card}>
-            <View style={styles.titleRow}>
-              <Ionicons name="warning-outline" size={22} color={Colors.warning} />
-              <View style={styles.flex}>
-                <Text style={styles.title}>{flag.serviceLabel}</Text>
-                <Text style={styles.warning}>{c.codes[flag.code as keyof typeof c.codes] ?? flag.code}</Text>
+        <DataTable
+          columns={[
+            { title: c.service },
+            { title: c.alert, flex: 2 },
+            { title: c.time },
+            { title: c.actions, flex: 2 },
+          ]}
+          rows={(flags.data ?? []).map((flag) => ({
+            key: flag.id,
+            cells: [
+              flag.serviceLabel,
+              <View key="alert" style={{ gap: 4 }}>
+                <Text style={styles.warning}>{flagLabel(flag)}</Text>
+                {flag.contextNote ? <Text style={styles.body}>{flag.contextNote}</Text> : null}
+                {needsCompletionDecision(flag.code, flag.requestStatus) && (
+                  <Text style={styles.caption}>{c.completionReview}</Text>
+                )}
+              </View>,
+              new Date(flag.detectedAt).toLocaleString(),
+              actions(flag),
+            ],
+            mobile: (
+              <View style={styles.card}>
+                <View style={styles.titleRow}>
+                  <Ionicons name="warning-outline" size={22} color={Colors.warning} />
+                  <View style={styles.flex}>
+                    <Text style={styles.title}>{flag.serviceLabel}</Text>
+                    <Text style={styles.warning}>{flagLabel(flag)}</Text>
+                  </View>
+                </View>
+                {flag.contextNote ? <Text style={styles.body}>{flag.contextNote}</Text> : null}
+                <Text style={styles.caption}>{new Date(flag.detectedAt).toLocaleString()}</Text>
+                {needsCompletionDecision(flag.code, flag.requestStatus) && (
+                  <Text style={styles.body}>{c.completionReview}</Text>
+                )}
+                {actions(flag)}
               </View>
-            </View>
-            {flag.contextNote ? <Text style={styles.body}>{flag.contextNote}</Text> : null}
-            <Text style={styles.caption}>{new Date(flag.detectedAt).toLocaleString()}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={c.openRequest}
-              style={styles.openButton}
-              onPress={() => router.push(`/rescue/${flag.requestId}`)}
-            >
-              <Text style={styles.openText}>{c.openRequest}</Text>
-              <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
-            </Pressable>
-            {needsCompletionDecision(flag.code, flag.requestStatus) ? (
-              <Text style={styles.body}>{c.completionReview}</Text>
-            ) : selected === flag.id ? (
-              <View style={styles.resolveBox}>
-                <AppInput
-                  label={c.resolution}
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder={c.resolutionPlaceholder}
-                  maxLength={500}
-                  multiline
-                />
-                {message ? <Text style={styles.error}>{message}</Text> : null}
-                <AppButton title={c.resolve} onPress={() => void submit(flag)} loading={resolve.isPending} />
-              </View>
-            ) : (
-              <AppButton
-                title={c.resolve}
-                variant="outline"
-                onPress={() => {
-                  setMessage(null);
-                  setNote('');
-                  setSelected(flag.id);
-                }}
-              />
-            )}
-          </View>
-        ))}
+            ),
+          }))}
+        />
       </ScrollView>
+      <ContentDialog
+        visible={!!selectedFlag}
+        title={c.resolution}
+        onClose={() => {
+          if (!resolve.isPending) setSelected(null);
+        }}
+      >
+        {selectedFlag && (
+          <View style={styles.resolveBox}>
+            <AppInput
+              label={c.resolution}
+              value={note}
+              onChangeText={setNote}
+              placeholder={c.resolutionPlaceholder}
+              maxLength={500}
+              multiline
+            />
+            {message ? <Text style={styles.error}>{message}</Text> : null}
+            <AppButton
+              title={c.resolve}
+              onPress={() => void submit(selectedFlag)}
+              loading={resolve.isPending}
+            />
+          </View>
+        )}
+      </ContentDialog>
     </SafeAreaView>
   );
 }
@@ -196,13 +262,5 @@ const styles = StyleSheet.create({
   title: { ...Typography.bodyBold, color: Colors.textPrimary },
   warning: { ...Typography.caption, color: Colors.warning },
   flex: { flex: 1 },
-  openButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.sm,
-  },
-  openText: { ...Typography.bodyBold, color: Colors.primary },
   resolveBox: { gap: Spacing.sm },
 });

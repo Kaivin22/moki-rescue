@@ -1,3 +1,5 @@
+import { Disclosure } from '@/src/components/atoms/Disclosure';
+import { RefreshAction } from '@/src/components/atoms/RefreshAction';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
@@ -32,12 +34,9 @@ export function WorkingHoursEditor({ teamId }: { teamId: string }) {
           {english ? 'Could not load schedule.' : 'Không tải được lịch nhận ca.'}
         </Text>
       ) : null}
-      <AppButton
-        variant="outline"
-        title={english ? 'Reload saved schedule' : 'Tải lại lịch đã lưu'}
-        disabled={query.isFetching}
-        onPress={() => void query.refetch()}
-      />
+      <View style={{ alignItems: 'flex-end' }}>
+        <RefreshAction onPress={() => void query.refetch()} busy={query.isFetching} />
+      </View>
       {query.data ? (
         <ScheduleForm key={`${teamId}:${query.data.version}`} teamId={teamId} initial={query.data} />
       ) : null}
@@ -93,15 +92,17 @@ function ScheduleForm({ teamId, initial }: { teamId: string; initial: WorkingHou
   };
   return (
     <View style={styles.container}>
-      <Text style={styles.note}>
-        {english
-          ? 'Rescue receiving hours (Vietnam time), not a 24/7 obligation. One interval per start day. An end earlier than the start means next day; 00:00–24:00 means all day.'
-          : 'Giờ nhận cứu hộ theo giờ Việt Nam, không bắt buộc làm 24/7. Mỗi ngày bắt đầu có một khung giờ. Giờ kết thúc nhỏ hơn giờ bắt đầu là sang hôm sau; 00:00–24:00 là cả ngày.'}
-      </Text>
+      <Disclosure title={english ? 'Schedule rules' : 'Quy tắc lịch trực'}>
+        <Text style={styles.note}>
+          {english
+            ? 'Rescue receiving hours (Vietnam time), not a 24/7 obligation. One interval per start day. An end earlier than the start means next day; 00:00–24:00 means all day.'
+            : 'Giờ nhận cứu hộ theo giờ Việt Nam, không bắt buộc làm 24/7. Mỗi ngày bắt đầu có một khung giờ. Giờ kết thúc nhỏ hơn giờ bắt đầu là sang hôm sau; 00:00–24:00 là cả ngày.'}
+        </Text>
+      </Disclosure>
       <Text style={styles.warning}>
         {english
-          ? 'Saving turns off readiness for this shop. Pending offers will be reassigned on the next scan (normally within 15 seconds); accepted cases continue. Providers must turn readiness on again. All-day readiness expires at midnight.'
-          : 'Lưu lịch sẽ tắt sẵn sàng của đội. Lời mời chưa nhận được điều phối lại ở lượt quét tiếp theo (bình thường trong 15 giây); ca đã nhận vẫn tiếp tục. Cứu hộ viên phải tự bật lại sẵn sàng. Lịch cả ngày hết phiên sẵn sàng lúc 00:00.'}
+          ? 'Saving turns off readiness. Members must enable it again; accepted cases continue.'
+          : 'Lưu lịch sẽ tắt sẵn sàng; thành viên cần tự bật lại. Ca đã nhận vẫn tiếp tục.'}
       </Text>
       <View style={styles.row}>
         <Text style={styles.label}>{english ? 'Temporarily pause new cases' : 'Tạm ngừng nhận ca mới'}</Text>
@@ -121,6 +122,19 @@ function ScheduleForm({ teamId, initial }: { teamId: string; initial: WorkingHou
           setDraft(draft.map(() => ({ enabled: true, opens: '00:00', closes: '24:00' })));
         }}
       />
+      <AppButton
+        title={english ? 'Apply Monday hours to Mon–Fri' : 'Áp dụng giờ T2 cho T2–T6'}
+        variant="outline"
+        onPress={() => {
+          setInvalid(false);
+          setDraft((current) =>
+            current.map((day, i) =>
+              i < 5 ? { ...day, enabled: true, opens: current[0].opens, closes: current[0].closes } : day,
+            ),
+          );
+        }}
+        disabled={mutation.isPending}
+      />
       {draft.map((day, index) => (
         <View key={index} style={styles.day}>
           <View style={styles.row}>
@@ -133,8 +147,9 @@ function ScheduleForm({ teamId, initial }: { teamId: string; initial: WorkingHou
             />
           </View>
           {day.enabled ? (
-            <>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <AppInput
+                style={{ flex: 1 }}
                 label={english ? 'Start (HH:mm)' : 'Bắt đầu (HH:mm)'}
                 value={day.opens}
                 maxLength={5}
@@ -142,13 +157,14 @@ function ScheduleForm({ teamId, initial }: { teamId: string; initial: WorkingHou
                 onChangeText={(opens) => update(index, { opens })}
               />
               <AppInput
+                style={{ flex: 1 }}
                 label={english ? 'End (HH:mm)' : 'Kết thúc (HH:mm)'}
                 value={day.closes}
                 maxLength={5}
                 editable={!mutation.isPending}
                 onChangeText={(closes) => update(index, { closes })}
               />
-            </>
+            </View>
           ) : (
             <Text style={styles.note}>
               {english

@@ -1,4 +1,4 @@
-import { TeamManagementScreen } from '@/src/features/operator/TeamManagementScreen';
-export default function AdminRolesScreen() {
-  return <TeamManagementScreen section="admins" />;
+import { Redirect } from 'expo-router';
+export default function AdminAccessAlias() {
+  return <Redirect href={{ pathname: '/operator/providers', params: { pane: 'permissions' } }} />;
 }

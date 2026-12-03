@@ -11,7 +11,7 @@ import { ApiClientError } from '@/src/features/rescue/api/client';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { rescueKeys } from '@/src/features/rescue/hooks/useRescueQueries';
 import { useI18n } from '@/src/i18n';
-import { accountsApi, accountsKey, accountStatus, type ManagedAccount } from './accountsApi';
+import { accountsApi, accountsKey, accountRole, accountStatus, type ManagedAccount } from './accountsApi';
 import { OperatorPage } from './OperatorPage';
 
 export function AccountEditScreen() {
@@ -30,7 +30,12 @@ export function AccountEditScreen() {
     refetchOnWindowFocus: false,
   });
   return (
-    <OperatorPage title={en ? 'Edit account' : 'Chỉnh sửa tài khoản'} fallback="/operator/providers">
+    <OperatorPage
+      title={en ? 'Edit account' : 'Chỉnh sửa tài khoản'}
+      fallback="/operator/providers"
+      onRefresh={() => void account.refetch()}
+      refreshing={account.isRefetching}
+    >
       {account.isPending ? (
         <Text style={styles.note}>{en ? 'Loading account…' : 'Đang tải tài khoản…'}</Text>
       ) : null}
@@ -52,12 +57,6 @@ export function AccountEditScreen() {
           onSaved={() => setSaved(true)}
         />
       ) : null}
-      <AppButton
-        title={en ? 'Reload account' : 'Tải lại tài khoản'}
-        variant="ghost"
-        loading={account.isFetching}
-        onPress={() => void account.refetch()}
-      />
     </OperatorPage>
   );
 }
@@ -128,7 +127,8 @@ function AccountForm({
     <View style={styles.form}>
       <View style={styles.summary}>
         <Text style={styles.heading}>
-          {account.role === 'customer' ? (en ? 'Customer' : 'Khách hàng') : en ? 'Provider' : 'Cứu hộ viên'}
+          {en ? 'Role: ' : 'Quyền: '}
+          {accountRole(account.role, en)}
         </Text>
         <Text style={styles.note}>
           {accountStatus(account.status, en)}
@@ -189,7 +189,7 @@ function AccountForm({
           accessibilityLabel={en ? 'Account enabled' : 'Cho phép sử dụng tài khoản'}
           value={active}
           onValueChange={setActive}
-          disabled={locked}
+          disabled={locked || account.role === 'admin'}
           trackColor={{ true: Colors.primary }}
         />
       </View>
@@ -263,15 +263,23 @@ function AccountForm({
           </View>
         </View>
       ) : null}
-      <AppButton
-        title={en ? 'Delete account' : 'Xóa tài khoản'}
-        variant="destructive"
-        disabled={locked}
-        onPress={() => {
-          action.reset();
-          setConfirmation('delete');
-        }}
-      />
+      {account.role === 'admin' ? (
+        <Text style={styles.note}>
+          {en
+            ? 'Administrator access is managed in Administrator access.'
+            : 'Thay đổi quyền admin tại mục Phân quyền quản trị. Không khóa hoặc xóa tài khoản admin tại đây.'}
+        </Text>
+      ) : (
+        <AppButton
+          title={en ? 'Delete account' : 'Xóa tài khoản'}
+          variant="destructive"
+          disabled={locked}
+          onPress={() => {
+            action.reset();
+            setConfirmation('delete');
+          }}
+        />
+      )}
       {confirmation ? (
         <View style={styles.confirm}>
           <Text style={styles.heading}>

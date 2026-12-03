@@ -1,3 +1,5 @@
+import { DataTable } from '@/src/components/layout/DataTable';
+import { ContentDialog } from '@/src/components/atoms/ConfirmDialog';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -12,6 +14,7 @@ import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { useI18n } from '@/src/i18n';
 import { OperatorPage } from './OperatorPage';
 import { IncidentConversationLink } from '@/src/features/communications/SupportScreens';
+import { ProviderReviewsBrowser } from '@/src/features/reviews/ProviderReviewsBrowser';
 import { moderationApi, type ModerationCursor, type ModerationKind } from './moderationApi';
 
 const TITLES = {
@@ -43,6 +46,18 @@ const LABELS: Record<string, [string, string]> = {
 const label = (value: string, en: boolean) => LABELS[value]?.[en ? 1 : 0] ?? value;
 
 export function ModerationListScreen({ kind }: { kind: ModerationKind }) {
+  const en = useI18n((s) => s.language === 'en');
+  if (kind === 'reviews') {
+    return (
+      <OperatorPage width="wide" title={TITLES.reviews[en ? 1 : 0]}>
+        <ProviderReviewsBrowser adminMode embedded />
+      </OperatorPage>
+    );
+  }
+  return <ModerationInboxList kind={kind} />;
+}
+
+function ModerationInboxList({ kind }: { kind: ModerationKind }) {
   const router = useRouter();
   const en = useI18n((s) => s.language === 'en');
   const [status, setStatus] = useState('all');
@@ -57,11 +72,14 @@ export function ModerationListScreen({ kind }: { kind: ModerationKind }) {
   });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <OperatorPage title={TITLES[kind][en ? 1 : 0]}>
+    <OperatorPage
+      width="wide"
+      title={TITLES[kind][en ? 1 : 0]}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
+    >
       <Text style={styles.body}>
-        {en
-          ? 'Select an item to inspect and handle it on its own page.'
-          : 'Chọn một nội dung để xem và xử lý ở trang riêng.'}
+        {en ? 'Review and handle user feedback.' : 'Xem và xử lý phản hồi từ người dùng.'}
       </Text>
       <View style={styles.filters}>
         {FILTERS[kind].map((value) => (
@@ -80,24 +98,49 @@ export function ModerationListScreen({ kind }: { kind: ModerationKind }) {
           {en ? 'Could not load this inbox. Try again.' : 'Không tải được danh sách. Hãy thử lại.'}
         </Text>
       )}
-      <AppButton
-        title={en ? 'Refresh' : 'Tải lại'}
-        variant="ghost"
-        loading={query.isRefetching}
-        onPress={() => void query.refetch()}
-      />
+
       {query.isSuccess && !items.length && (
         <Text style={styles.body}>{en ? 'No matching items.' : 'Không có nội dung phù hợp bộ lọc.'}</Text>
       )}
-      {items.map((item) => (
-        <NavigationCard
-          key={item.id}
-          icon={kind === 'reviews' ? 'star-outline' : 'warning-outline'}
-          title={`${item.teamName} · ${kind === 'reviews' ? item.subject : label(item.subject, en)}`}
-          description={`${label(item.status, en)}${item.rating != null ? ` · ${item.rating}/5` : ''}\n${new Date(item.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN')}`}
-          onPress={() => router.push(`/operator/${kind}/${item.id}` as Href)}
-        />
-      ))}
+      <DataTable
+        columns={[
+          { title: en ? 'Shop' : 'Cửa hàng' },
+          { title: en ? 'Content' : 'Nội dung', flex: 2 },
+          { title: en ? 'Status' : 'Trạng thái' },
+          { title: en ? 'Created' : 'Ngày tạo' },
+          { title: en ? 'Actions' : 'Thao tác', flex: 1.5 },
+        ]}
+        rows={items.map((item) => ({
+          key: item.id,
+          cells: [
+            item.teamName,
+            item.subject,
+            label(item.status, en),
+            new Date(item.createdAt).toLocaleDateString(en ? 'en-GB' : 'vi-VN'),
+            <View key="cell-4" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <AppButton
+                title={en ? 'Open' : 'Xem'}
+                variant="outline"
+                size="sm"
+                fullWidth={false}
+                onPress={() => router.push(('/operator/' + kind + '/' + item.id) as Href)}
+              />
+              {kind === 'reviews' && (
+                <ReviewVisibilityAction id={item.id} hidden={item.status === 'hidden'} en={en} />
+              )}
+            </View>,
+          ],
+          mobile: (
+            <NavigationCard
+              key={item.id}
+              icon={kind === 'reviews' ? 'star-outline' : 'warning-outline'}
+              title={`${item.teamName} · ${kind === 'reviews' ? item.subject : label(item.subject, en)}`}
+              description={`${label(item.status, en)}${item.rating != null ? ` · ${item.rating}/5` : ''}\n${new Date(item.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN')}`}
+              onPress={() => router.push(`/operator/${kind}/${item.id}` as Href)}
+            />
+          ),
+        }))}
+      />
       {query.hasNextPage && (
         <AppButton
           title={en ? 'Load more' : 'Xem thêm'}
@@ -172,19 +215,19 @@ function ModerationDetailBody({ kind, id }: { kind: ModerationKind; id: string }
     item &&
     (kind === 'reviews' || item.status === 'open' || (kind === 'quality-alerts' && item.status === 'warned'));
   return (
-    <OperatorPage title={TITLES[kind][en ? 1 : 0]} fallback={`/operator/${kind}` as Href}>
+    <OperatorPage
+      title={TITLES[kind][en ? 1 : 0]}
+      fallback={`/operator/${kind}` as Href}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
+    >
       {query.isLoading && <ActivityIndicator />}
       {(query.isError || !id) && (
         <Text style={styles.error}>
           {en ? 'Item not found or unavailable.' : 'Không tìm thấy hoặc không tải được nội dung.'}
         </Text>
       )}
-      <AppButton
-        title={en ? 'Refresh' : 'Tải lại'}
-        variant="ghost"
-        loading={query.isFetching}
-        onPress={() => void query.refetch()}
-      />
+
       {item && (
         <>
           <Text style={styles.heading}>{item.teamName}</Text>
@@ -303,3 +346,61 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   card: { padding: Spacing.md, borderRadius: 16, backgroundColor: Colors.cardBg, gap: Spacing.md },
 });
+
+function ReviewVisibilityAction({ id, hidden, en }: { id: string; hidden: boolean; en: boolean }) {
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const mutation = useMutation({
+    mutationFn: () => rescueApi.setReviewVisibility(id, !hidden, reason.trim()),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['moderation'] }),
+        client.invalidateQueries({ queryKey: ['rescue'] }),
+      ]);
+      setOpen(false);
+      setReason('');
+    },
+  });
+  return (
+    <>
+      <AppButton
+        title={en ? (hidden ? 'Show' : 'Hide') : hidden ? 'Hiện' : 'Ẩn'}
+        variant="outline"
+        size="sm"
+        fullWidth={false}
+        onPress={() => setOpen(true)}
+      />
+      {open && (
+        <ContentDialog
+          visible
+          title={en ? 'Review visibility' : 'Hiển thị đánh giá'}
+          onClose={() => !mutation.isPending && setOpen(false)}
+        >
+          <AppInput
+            label={en ? 'Reason (at least 5 characters)' : 'Lý do (ít nhất 5 ký tự)'}
+            value={reason}
+            onChangeText={setReason}
+            multiline
+            maxLength={1000}
+          />
+          {mutation.error && (
+            <Text accessibilityRole="alert" style={{ color: Colors.error }}>
+              {mutation.error instanceof ApiClientError
+                ? mutation.error.message
+                : en
+                  ? 'Please retry.'
+                  : 'Hãy thử lại.'}
+            </Text>
+          )}
+          <AppButton
+            title={en ? 'Save' : 'Lưu'}
+            loading={mutation.isPending}
+            disabled={reason.trim().length < 5}
+            onPress={() => mutation.mutate()}
+          />
+        </ContentDialog>
+      )}
+    </>
+  );
+}

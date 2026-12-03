@@ -1,6 +1,7 @@
+import { ContentDialog } from '@/src/components/atoms/ConfirmDialog';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { MapView, Marker } from '@/src/components/MapWrapper';
@@ -15,6 +16,7 @@ import { useCurrentLocation } from '@/src/features/location/hooks/useCurrentLoca
 import { validCoordinate } from '@/src/features/maps/mapDocument';
 
 export function ShopLocationEditor({ team }: { team: TeamSummary }) {
+  const [enlarged, setEnlarged] = useState(false);
   const english = useI18n((state) => state.language === 'en');
   const client = useQueryClient();
   const location = useCurrentLocation();
@@ -29,13 +31,38 @@ export function ShopLocationEditor({ team }: { team: TeamSummary }) {
     mutationFn: () => rescueApi.setTeamLocation(team.id, point!.latitude, point!.longitude, address.trim()),
     onSuccess: () => client.invalidateQueries({ queryKey: rescueKeys.all }),
   });
+  const mapView = (
+    <MapView
+      style={[styles.map, enlarged && { height: 440 }]}
+      region={{ ...center, latitudeDelta: 0.012, longitudeDelta: 0.012 }}
+      onPress={(event) => {
+        mutation.reset();
+        setInvalid(false);
+        void location.selectCoordinate({ ...event.nativeEvent.coordinate, accuracy: null });
+      }}
+    >
+      {point ? (
+        <Marker
+          kind="shop"
+          coordinate={point}
+          title={team.name}
+          draggable
+          onDragEnd={(event) => {
+            mutation.reset();
+            setInvalid(false);
+            void location.selectCoordinate({ ...event.nativeEvent.coordinate, accuracy: null });
+          }}
+        />
+      ) : null}
+    </MapView>
+  );
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{english ? 'Shop address and map pin' : 'Địa chỉ và vị trí cửa hàng'}</Text>
       <Text style={styles.note}>
         {english
-          ? 'When the shop moves, select its new map pin and confirm its address. The address is displayed to people; OSRM uses the pin. Turn all members offline and finish open cases/offers before saving.'
-          : 'Khi chuyển cửa hàng, chọn ghim mới và xác nhận địa chỉ. App hiển thị địa chỉ; OSRM dùng tọa độ của ghim. Tắt nhận ca của cả đội và kết thúc ca/đề nghị đang mở trước khi lưu.'}
+          ? 'Before moving the pin, finish open cases and turn all members offline.'
+          : 'Kết thúc ca và tắt sẵn sàng của thành viên trước khi đổi vị trí.'}
       </Text>
       {!team.shopInServiceArea ? (
         <Text style={styles.error}>
@@ -44,28 +71,30 @@ export function ShopLocationEditor({ team }: { team: TeamSummary }) {
             : 'Chưa có tọa độ hoặc nằm ngoài vùng phục vụ.'}
         </Text>
       ) : null}
-      <MapView
-        style={styles.map}
-        region={{ ...center, latitudeDelta: 0.012, longitudeDelta: 0.012 }}
-        onPress={(event) => {
-          mutation.reset();
-          setInvalid(false);
-          void location.selectCoordinate({ ...event.nativeEvent.coordinate, accuracy: null });
-        }}
-      >
-        {point ? (
-          <Marker
-            coordinate={point}
-            title={team.name}
-            draggable
-            onDragEnd={(event) => {
-              mutation.reset();
-              setInvalid(false);
-              void location.selectCoordinate({ ...event.nativeEvent.coordinate, accuracy: null });
-            }}
-          />
-        ) : null}
-      </MapView>
+      {Platform.OS === 'web' && (
+        <Text style={styles.note}>
+          {english
+            ? 'Desktop GPS can be approximate. Confirm the shop pin and address before saving.'
+            : 'GPS trên máy tính có thể lệch. Hãy kiểm tra ghim và địa chỉ cửa hàng trước khi lưu.'}
+        </Text>
+      )}
+      <AppButton
+        title={english ? 'Expand map' : 'Phóng to bản đồ'}
+        size="sm"
+        fullWidth={false}
+        variant="outline"
+        onPress={() => setEnlarged(true)}
+      />
+      {!enlarged && mapView}
+      {enlarged && (
+        <ContentDialog
+          visible
+          title={english ? 'Select shop location' : 'Chọn vị trí cửa hàng'}
+          onClose={() => setEnlarged(false)}
+        >
+          {mapView}
+        </ContentDialog>
+      )}
       <AppButton
         title={english ? 'Use GPS while at the shop' : 'Lấy GPS khi đang ở cửa hàng'}
         variant="outline"

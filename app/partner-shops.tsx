@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
@@ -36,6 +37,7 @@ const COPY = {
 } as const;
 
 export default function PartnerShopsScreen() {
+  const { desktop } = useResponsiveLayout();
   const query = usePartnerShops();
   const c = useCopy(COPY);
   const map = useRef<MapViewHandle>(null);
@@ -81,32 +83,62 @@ export default function PartnerShopsScreen() {
           <AppButton title={c.retry} variant="outline" onPress={() => void query.refetch()} />
         </View>
       ) : (
-        <>
-          <MapView ref={map} style={styles.map} region={region}>
-            {shops.map((shop) => (
-              <Marker
-                key={shop.id}
-                coordinate={{ latitude: shop.latitude, longitude: shop.longitude }}
-                title={shop.name}
-                description={shop.address}
+        <View style={{ flex: 1, minHeight: 0, flexDirection: desktop ? 'row' : 'column' }}>
+          {desktop && (
+            <ScrollView style={{ width: 340, flexGrow: 0 }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+              {shops.map((shop) => (
+                <Pressable
+                  key={shop.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={shop.name}
+                  onPress={() =>
+                    map.current?.fitToCoordinates([shop], {
+                      edgePadding: { top: 80, bottom: 80, left: 80, right: 80 },
+                    })
+                  }
+                  style={{
+                    padding: 16,
+                    borderRadius: 16,
+                    backgroundColor: Colors.cardBg,
+                    borderWidth: 1,
+                    borderColor: Colors.border,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={styles.hint}>{shop.name}</Text>
+                  <Text style={styles.note}>{shop.address}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+          <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+            <MapView ref={map} style={styles.map} region={region}>
+              {shops.map((shop) => (
+                <Marker
+                  key={shop.id}
+                  kind="shop"
+                  coordinate={{ latitude: shop.latitude, longitude: shop.longitude }}
+                  title={shop.name}
+                  description={shop.address}
+                />
+              ))}
+            </MapView>
+            <View style={styles.footer}>
+              <Text style={styles.hint}>
+                {shops.length} {c.count}
+              </Text>
+              <AppButton
+                title={c.showAll}
+                variant="outline"
+                onPress={() =>
+                  map.current?.fitToCoordinates(shops, {
+                    edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
+                  })
+                }
               />
-            ))}
-          </MapView>
-          <View style={styles.footer}>
-            <Text style={styles.hint}>
-              {shops.length} {c.count}
-            </Text>
-            <AppButton
-              title={c.showAll}
-              variant="outline"
-              onPress={() =>
-                map.current?.fitToCoordinates(shops, {
-                  edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
-                })
-              }
-            />
+            </View>
           </View>
-        </>
+        </View>
       )}
     </SafeAreaView>
   );

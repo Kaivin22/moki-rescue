@@ -6,7 +6,7 @@ export interface ManagedAccount {
   displayName: string;
   email: string | null;
   contactPhone: string | null;
-  role: 'customer' | 'provider';
+  role: 'customer' | 'provider' | 'admin';
   locale: 'vi' | 'en';
   accountActive: boolean;
   status: string;
@@ -28,10 +28,22 @@ export interface AccountEdit {
   version: string;
 }
 export const accountsKey = ['rescue', 'managed-accounts'] as const;
+export function accountRole(role: ManagedAccount['role'], en: boolean): string {
+  return {
+    customer: en ? 'Customer' : 'Khách hàng',
+    provider: en ? 'Rescue provider' : 'Cứu hộ viên',
+    admin: en ? 'Administrator' : 'Quản trị viên',
+  }[role];
+}
 export const accountsApi = {
-  list: (filter: AccountFilter, search: string, offset: number) =>
+  list: (
+    filter: AccountFilter,
+    search: string,
+    offset: number,
+    role: ManagedAccount['role'] | 'all' = 'all',
+  ) =>
     apiRequest<{ items: ManagedAccount[]; hasMore: boolean; offset: number }>(
-      `/api/operator/users?${new URLSearchParams({ filter, search, offset: String(offset) })}`,
+      `/api/operator/users?${new URLSearchParams({ filter, search, role, offset: String(offset) })}`,
     ),
   detail: (id: string) => apiRequest<ManagedAccount>(`/api/operator/users/${encodeURIComponent(id)}`),
   edit: (id: string, input: AccountEdit) =>

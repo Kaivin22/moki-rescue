@@ -1,1 +1,4 @@
-export { SupportListScreen as default } from '@/src/features/communications/SupportScreens';
+import { Redirect } from 'expo-router';
+export default function SupportAlias() {
+  return <Redirect href="/support" />;
+}

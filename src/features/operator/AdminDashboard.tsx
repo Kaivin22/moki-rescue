@@ -1,34 +1,48 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
-import { NavigationCard } from '@/src/components/atoms/NavigationCard';
 import { Colors } from '@/src/constants/colors';
-import { Radius, Spacing, Typography } from '@/src/constants/spacing';
+import { Radius, Shadow, Spacing, Typography } from '@/src/constants/spacing';
+import { NotificationEntry } from '@/src/features/communications/InboxScreens';
 import { ApiClientError } from '@/src/features/rescue/api/client';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { useI18n } from '@/src/i18n';
+import { useAuthStore } from '@/src/stores/authStore';
+import { DetailedAnalyticsSection, PeriodKpiStrip, ReportExportPanel } from './AdminAnalyticsPanels';
 import { AdminCharts } from './AdminCharts';
-import { NotificationEntry } from '@/src/features/communications/InboxScreens';
+import { exportStatisticsReport } from './downloadReport';
+import type { ReportFormat } from './reportExport';
 
 export function AdminDashboard() {
+  const { desktop, navigation } = useResponsiveLayout();
   const router = useRouter();
   const english = useI18n((state) => state.language === 'en');
+  const displayName = useAuthStore((state) => state.profile?.display_name ?? null);
   const [calendar] = useState(() => {
     const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
     return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
   });
   const [period, setPeriod] = useState<'week' | 'month' | 'year'>('week');
   const [selection, setSelection] = useState(calendar);
+  const [exporting, setExporting] = useState<ReportFormat | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
   const movePeriod = (direction: number) =>
     setSelection((previous) => {
       const date = new Date(previous.year, previous.month - 1 + (period === 'month' ? direction : 0), 1);
       const year = period === 'year' ? previous.year + direction : date.getFullYear();
-      return year < 2000 || year > calendar.year + 1 ? previous : { year, month: date.getMonth() + 1 };
+      return year < 2000 ||
+        year > calendar.year ||
+        (year === calendar.year && period === 'month' && date.getMonth() + 1 > calendar.month)
+        ? previous
+        : { year, month: date.getMonth() + 1 };
     });
+
   const statistics = useQuery({
     queryKey: ['rescue', 'operator-statistics', period, selection.year, selection.month],
     queryFn: () => rescueApi.statistics(period, selection.year, selection.month),
@@ -38,26 +52,123 @@ export function AdminDashboard() {
   const refresh = () => {
     void statistics.refetch();
   };
+
+  const handleExport = async (format: ReportFormat) => {
+    if (!statistics.data || exporting) return;
+    setExporting(format);
+    setExportNotice(null);
+    try {
+      const result = await exportStatisticsReport(statistics.data, format, {
+        english,
+        reporterName: displayName,
+      });
+      setExportNotice(
+        result.delivered === 'download'
+          ? english
+            ? `Downloaded ${result.filename}`
+            : `Đã tải xuống tệp báo cáo ${result.filename}`
+          : english
+            ? 'Opened share sheet with the operations report summary.'
+            : 'Đã mở bảng chia sẻ bản tóm tắt báo cáo vận hành.',
+      );
+    } catch {
+      setExportNotice(
+        english
+          ? 'Could not export the report. Please try again.'
+          : 'Không thể xuất tệp báo cáo. Vui lòng thử lại.',
+      );
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const summary = statistics.data?.summary;
-  const stats = [
-    { label: english ? 'Open cases' : 'Ca đang mở', value: summary?.openCases },
-    { label: english ? 'Awaiting a provider' : 'Chờ đội tiếp nhận', value: summary?.waitingCases },
+  const stats: {
+    label: string;
+    value: number | undefined;
+    icon: keyof typeof Ionicons.glyphMap;
+    bg: string;
+    fg: string;
+    href: Href;
+  }[] = [
+    {
+      label: english ? 'Open cases' : 'Ca đang mở',
+      value: summary?.openCases,
+      icon: 'pulse-outline',
+      bg: Colors.primarySoft,
+      fg: Colors.primaryDeep,
+      href: '/(tabs)/operations',
+    },
+    {
+      label: english ? 'Awaiting a provider' : 'Chờ đội tiếp nhận',
+      value: summary?.waitingCases,
+      icon: 'hourglass-outline',
+      bg: Colors.amberSoft,
+      fg: Colors.amber,
+      href: '/(tabs)/operations',
+    },
     {
       label: english ? 'Verified teams' : 'Đội đã xác minh',
       value: summary?.verifiedTeams,
+      icon: 'storefront-outline',
+      bg: Colors.tealSoft,
+      fg: Colors.teal,
+      href: '/operator/teams',
     },
-    { label: english ? 'Open alerts' : 'Cảnh báo cần xử lý', value: summary?.openAlerts },
+    {
+      label: english ? 'Open alerts' : 'Cảnh báo cần xử lý',
+      value: summary?.openAlerts,
+      icon: 'warning-outline',
+      bg: Colors.errorSoft,
+      fg: Colors.error,
+      href: '/operator/attention',
+    },
   ];
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, desktop && { maxWidth: PageWidths.wide, padding: 32 }]}
         refreshControl={<RefreshControl refreshing={statistics.isRefetching} onRefresh={refresh} />}
       >
         <View style={styles.heading}>
-          <Text style={styles.title}>{english ? 'Operations overview' : 'Tổng quan vận hành'}</Text>
-          <NotificationEntry compact />
+          <View style={styles.headingCopy}>
+            <Text style={styles.title}>
+              {english ? 'Operations statistics & reports' : 'Thống kê & Báo cáo vận hành'}
+            </Text>
+            <Text style={styles.caption}>
+              {english
+                ? 'Live operational pulse, service analytics, partner performance, and Word/Excel exports.'
+                : 'Chỉ số trực tiếp, phân tích dịch vụ, hiệu suất đội đối tác và xuất báo cáo Word / Excel.'}
+            </Text>
+          </View>
+          {desktop && statistics.data ? (
+            <View style={styles.headerQuickActions}>
+              <AppButton
+                title={english ? 'Word (.doc)' : 'Xuất Word'}
+                size="sm"
+                fullWidth={false}
+                variant="outline"
+                leftIcon="document-text-outline"
+                loading={exporting === 'doc'}
+                disabled={exporting !== null}
+                onPress={() => handleExport('doc')}
+              />
+              <AppButton
+                title={english ? 'Excel (.xls)' : 'Xuất Excel'}
+                size="sm"
+                fullWidth={false}
+                variant="primary"
+                leftIcon="grid-outline"
+                loading={exporting === 'xls'}
+                disabled={exporting !== null}
+                onPress={() => handleExport('xls')}
+              />
+            </View>
+          ) : null}
+          {!navigation && <NotificationEntry compact />}
         </View>
+
         {error ? (
           <View style={styles.errorPanel}>
             <Text style={styles.error} accessibilityRole="alert">
@@ -74,45 +185,47 @@ export function AdminDashboard() {
             />
           </View>
         ) : null}
+
+        <View style={styles.sectionHeader}>
+          <View style={styles.liveDot} />
+          <Text style={styles.sectionLabel}>
+            {english ? 'LIVE NETWORK SNAPSHOT' : 'TRẠNG THÁI MẠNG LƯỚI HIỆN TẠI'}
+          </Text>
+        </View>
+
         <View style={styles.grid}>
           {stats.map((stat) => (
-            <View style={styles.stat} key={stat.label}>
-              <Text style={styles.number}>{stat.value == null ? '—' : stat.value}</Text>
+            <Pressable
+              key={stat.label}
+              accessibilityRole="button"
+              accessibilityLabel={`${stat.label}: ${stat.value == null ? '—' : stat.value}`}
+              onPress={() => router.push(stat.href)}
+              style={({ pressed }) => [
+                styles.stat,
+                Shadow.card,
+                desktop && { flexBasis: '22%' },
+                pressed && styles.statPressed,
+              ]}
+            >
+              <View style={styles.statTop}>
+                <View style={[styles.statIconWrap, { backgroundColor: stat.bg }]}>
+                  <Ionicons name={stat.icon} size={20} color={stat.fg} />
+                </View>
+                <Ionicons name="arrow-forward" size={16} color={Colors.textMuted} />
+              </View>
+              <Text style={[styles.number, { color: stat.fg }]}>{stat.value == null ? '—' : stat.value}</Text>
               <Text style={styles.subtitle}>{stat.label}</Text>
-            </View>
+            </Pressable>
           ))}
         </View>
-        <NavigationCard
-          title={english ? 'Dispatch queue' : 'Hàng đợi điều phối'}
-          description={
-            english
-              ? 'Inspect open cases and retry or reassign.'
-              : 'Theo dõi ca đang mở, tìm lại đội và điều phối lại.'
-          }
-          icon="radio-outline"
-          onPress={() => router.push('/(tabs)/operations')}
-        />
-        <NavigationCard
-          title={english ? 'Cases needing attention' : 'Ca cần can thiệp'}
-          description={english ? 'Resolve operational alerts.' : 'Xử lý cảnh báo và ghi kết quả can thiệp.'}
-          icon="warning-outline"
-          onPress={() => router.push('/operator/attention')}
-        />
-        <NavigationCard
-          title={english ? 'Manage partner network' : 'Quản lý mạng lưới'}
-          description={
-            english
-              ? 'Teams, providers, verification, services and permissions.'
-              : 'Đội, cứu hộ viên, xác minh, dịch vụ và phân quyền.'
-          }
-          icon="people-outline"
-          onPress={() => router.push('/operator')}
-        />
-        <NavigationCard
-          title={english ? 'Audit log' : 'Nhật ký quản trị'}
-          icon="document-text-outline"
-          onPress={() => router.push('/operator/audit')}
-        />
+
+        <View style={styles.sectionHeader}>
+          <Ionicons name="analytics-outline" size={15} color={Colors.primaryDeep} />
+          <Text style={styles.sectionLabel}>
+            {english ? 'PERIOD ANALYTICS & REPORTS' : 'PHÂN TÍCH THEO KỲ & BÁO CÁO'}
+          </Text>
+        </View>
+
         <View style={styles.filters} accessibilityRole="radiogroup">
           {(['week', 'month', 'year'] as const).map((value) => (
             <Pressable
@@ -132,7 +245,10 @@ export function AdminDashboard() {
                       : 'Năm'
               }
               accessibilityState={{ checked: period === value }}
-              onPress={() => setPeriod(value)}
+              onPress={() => {
+                setPeriod(value);
+                setExportNotice(null);
+              }}
               style={[styles.filter, period === value && styles.filterActive]}
             >
               <Text style={period === value ? styles.filterLabelActive : styles.filterLabel}>
@@ -151,8 +267,9 @@ export function AdminDashboard() {
             </Pressable>
           ))}
         </View>
+
         {period !== 'week' ? (
-          <View style={styles.periodPicker}>
+          <View style={[styles.periodPicker, Shadow.card]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={english ? 'Previous period' : 'Kỳ trước'}
@@ -169,6 +286,13 @@ export function AdminDashboard() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={english ? 'Next period' : 'Kỳ sau'}
+              disabled={
+                selection.year >= calendar.year && (period === 'year' || selection.month >= calendar.month)
+              }
+              accessibilityState={{
+                disabled:
+                  selection.year >= calendar.year && (period === 'year' || selection.month >= calendar.month),
+              }}
               onPress={() => movePeriod(1)}
               style={styles.arrow}
             >
@@ -176,46 +300,96 @@ export function AdminDashboard() {
             </Pressable>
           </View>
         ) : null}
-        <Text style={styles.caption}>
-          {english
-            ? 'The summary above shows the current situation. Charts follow the selected period.'
-            : 'Các số tổng quan phía trên là tình trạng hiện tại. Biểu đồ bên dưới theo khoảng thời gian đã chọn.'}
-        </Text>
+
         {statistics.data ? (
-          <AdminCharts data={statistics.data} english={english} />
+          <>
+            <PeriodKpiStrip data={statistics.data} english={english} />
+            <ReportExportPanel
+              data={statistics.data}
+              english={english}
+              exporting={exporting}
+              statusMessage={exportNotice}
+              onExport={handleExport}
+            />
+            <AdminCharts data={statistics.data} english={english} />
+            <DetailedAnalyticsSection data={statistics.data} english={english} />
+          </>
         ) : (
-          <Text style={styles.caption}>
-            {english ? 'Charts are awaiting data.' : 'Biểu đồ đang chờ dữ liệu.'}
-          </Text>
+          <View style={[styles.loadingCard, Shadow.card]}>
+            <Text style={styles.caption}>
+              {english
+                ? 'Statistics and report data are loading...'
+                : 'Đang tải dữ liệu thống kê và báo cáo...'}
+            </Text>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   content: {
     padding: Spacing.md,
-    paddingBottom: Spacing.xl,
+    paddingBottom: Spacing.xl * 1.5,
     gap: Spacing.md,
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
   },
-  title: { ...Typography.h1, color: Colors.textPrimary, flex: 1, minWidth: 0 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    flexWrap: 'wrap',
+  },
+  headingCopy: { flex: 1, minWidth: 220, gap: 4 },
+  headerQuickActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  title: { ...Typography.h1, color: Colors.textPrimary },
   subtitle: { ...Typography.body, color: Colors.textSecondary },
   caption: { ...Typography.caption, color: Colors.textMuted },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.success,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    color: Colors.textSecondary,
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   stat: {
     flexGrow: 1,
     flexBasis: '45%',
     padding: Spacing.md,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
     backgroundColor: Colors.cardBg,
-    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 8,
   },
-  number: { ...Typography.h1, color: Colors.primary },
+  statPressed: { opacity: 0.85 },
+  statTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  number: { ...Typography.h1, fontVariant: ['tabular-nums'] },
   errorPanel: {
     gap: Spacing.sm,
     padding: Spacing.md,
@@ -223,25 +397,43 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.errorSoft,
   },
   error: { ...Typography.body, color: Colors.error },
-  filters: { flexDirection: 'row', gap: Spacing.sm },
+  filters: {
+    flexDirection: 'row',
+    gap: 6,
+    padding: 4,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
   filter: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.cardBg,
+    backgroundColor: 'transparent',
   },
-  filterActive: { backgroundColor: Colors.primary },
-  filterLabel: { ...Typography.bodyBold, color: Colors.primary },
+  filterActive: { backgroundColor: Colors.primaryDeep },
+  filterLabel: { ...Typography.bodyBold, color: Colors.textSecondary },
   filterLabelActive: { ...Typography.bodyBold, color: Colors.white },
   periodPicker: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: Colors.cardBg,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   arrow: { padding: Spacing.md },
   periodLabel: { ...Typography.bodyBold, color: Colors.textPrimary },
+  loadingCard: {
+    padding: Spacing.lg,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+  },
 });
