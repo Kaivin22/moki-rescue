@@ -68,10 +68,17 @@ export const Colors = {
   progressComplete: '#28363A',
 
   overlay: 'rgba(40, 46, 48, 0.68)',
+  overlaySubtle: 'rgba(15, 23, 42, 0.16)',
+  lightboxOverlay: 'rgba(0, 0, 0, 0.92)',
   overlayLight: 'rgba(247, 251, 253, 0.94)',
   glass: 'rgba(247, 251, 253, 0.92)',
   mapScrim: 'rgba(247, 251, 253, 0.72)',
   borderOnDark: 'rgba(247, 251, 253, 0.38)',
+
+  liveChatBlue: '#0068FF',
+  liveChatBlueDark: '#0052CC',
+  liveChatSoft: '#E8F2FF',
+  liveOnline: '#22C55E',
 
   secondary: '#465154',
 } as const;

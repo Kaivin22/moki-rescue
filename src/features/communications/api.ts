@@ -40,6 +40,8 @@ export interface Message {
   body: string;
   internal: boolean;
   createdAt: string;
+  attachmentId?: string | null;
+  attachmentUrl?: string | null;
 }
 export type Audience = 'all' | 'customer' | 'provider' | 'admin';
 export interface Announcement {
@@ -80,10 +82,19 @@ export const communicationApi = {
   incident: (id: string) => apiRequest<Ticket>(`/api/support/incidents/${id}`),
   createTicket: (input: { id: string; subject: string; description: string }) =>
     post<Ticket>('/api/support/tickets', input),
+  openLiveChat: () => post<Ticket>('/api/support/live-chat/session'),
   messages: (id: string, cursor?: Cursor) =>
     apiRequest<Page<Message>>(`/api/support/tickets/${id}/messages?${params(cursor)}`),
-  reply: (id: string, input: { id: string; body: string; internal: boolean }) =>
-    post<void>(`/api/support/tickets/${id}/messages`, input),
+  reply: (
+    id: string,
+    input: {
+      id: string;
+      body: string;
+      internal: boolean;
+      imageBase64?: string | null;
+      imageContentType?: string | null;
+    },
+  ) => post<void>(`/api/support/tickets/${id}/messages`, input),
   status: (id: string, input: { version: number; status: TicketStatus; note: string }) =>
     post<void>(`/api/support/tickets/${id}/status`, input),
   announcements: (cursor?: Cursor) =>

@@ -3,9 +3,13 @@ package com.danang.motorescue.controller;
 import com.danang.motorescue.service.*;
 import com.danang.motorescue.service.CommunicationModels.*;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -44,6 +48,16 @@ public class CommunicationController {
     }
     @PostMapping("/support/tickets") @ResponseStatus(HttpStatus.CREATED)
     public Ticket create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateTicket input) { return support.create(actors.require(jwt), input); }
+    @PostMapping("/support/live-chat/session")
+    public Ticket openLiveChat(@AuthenticationPrincipal Jwt jwt) { return support.openLiveChatSession(actors.require(jwt)); }
+    @GetMapping("/support/attachments/{id}")
+    public ResponseEntity<byte[]> attachment(@PathVariable UUID id, @RequestParam long exp, @RequestParam String sig) {
+        AttachmentData data = support.getSignedAttachment(id, exp, sig);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(data.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(data.data());
+    }
     @GetMapping("/support/tickets/{id}")
     public Ticket ticket(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) { return support.detail(actors.require(jwt), id); }
     @GetMapping("/support/incidents/{id}")

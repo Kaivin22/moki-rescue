@@ -55,12 +55,6 @@ function WebSidebar() {
     count?: number;
     active: boolean;
   }[] = [
-    {
-      path: '/',
-      title: en ? 'Home' : 'Trang chủ',
-      icon: 'home-outline',
-      active: false,
-    },
     ...(admin || provider
       ? [
           {

@@ -8,6 +8,7 @@ import com.danang.motorescue.web.ApiException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -25,16 +26,47 @@ public class SupportTicketService {
             rs.getObject("incident_id", UUID.class), rs.getString("subject"), rs.getString("description"),
             rs.getString("status"), rs.getLong("version"), rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("updated_at").toInstant());
-    private static final RowMapper<Message> MESSAGE = (rs, row) -> new Message(
-            rs.getObject("id", UUID.class), rs.getObject("author_id", UUID.class), rs.getString("author_name"),
-            rs.getString("author_role"), rs.getString("body"), rs.getBoolean("internal"), rs.getTimestamp("created_at").toInstant());
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final AuditService audit;
     private final OperatorService operator;
+    private final SupportAttachmentSigner signer;
+    private final RowMapper<Message> messageMapper;
 
-    public SupportTicketService(JdbcTemplate jdbc, TransactionTemplate transactions, AuditService audit, OperatorService operator) {
-        this.jdbc = jdbc; this.transactions = transactions; this.audit = audit; this.operator = operator;
+    public SupportTicketService(
+            JdbcTemplate jdbc,
+            TransactionTemplate transactions,
+            AuditService audit,
+            OperatorService operator) {
+        this(jdbc, transactions, audit, operator, new SupportAttachmentSigner(""));
+    }
+
+    @Autowired
+    public SupportTicketService(
+            JdbcTemplate jdbc,
+            TransactionTemplate transactions,
+            AuditService audit,
+            OperatorService operator,
+            SupportAttachmentSigner signer) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.audit = audit;
+        this.operator = operator;
+        this.signer = signer;
+        this.messageMapper = (rs, row) -> {
+            UUID attachmentId = rs.getObject("attachment_id", UUID.class);
+            String attachmentUrl = attachmentId != null ? this.signer.signUrl(attachmentId) : null;
+            return new Message(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("author_id", UUID.class),
+                    rs.getString("author_name"),
+                    rs.getString("author_role"),
+                    rs.getString("body"),
+                    rs.getBoolean("internal"),
+                    rs.getTimestamp("created_at").toInstant(),
+                    attachmentId,
+                    attachmentUrl);
+        };
     }
 
     public Page<Ticket> list(Actor actor, String status, Instant before, UUID beforeId, int limit) {
@@ -76,13 +108,52 @@ public class SupportTicketService {
         });
     }
 
+    public Ticket openLiveChatSession(Actor actor) {
+        if (admin(actor)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_REQUIRED", "Admin trả lời trực tiếp trong danh sách hội thoại hỗ trợ.");
+        }
+        return transactions.execute(tx -> {
+            lockActor(jdbc, actor);
+            var active = jdbc.query(
+                    """
+                    SELECT t.*, p.display_name AS owner_name FROM public.support_tickets t
+                    JOIN public.profiles p ON p.id = t.owner_id
+                    WHERE t.owner_id = ? AND t.incident_id IS NULL AND t.status IN ('open', 'waiting_user')
+                    ORDER BY t.updated_at DESC, t.id DESC
+                    LIMIT 1
+                    """,
+                    TICKET,
+                    actor.id());
+            if (!active.isEmpty()) {
+                return active.get(0);
+            }
+            UUID ticketId = UUID.randomUUID();
+            String label = actor.displayName() != null && !actor.displayName().isBlank()
+                    ? actor.displayName().trim()
+                    : "Khách hàng";
+            String subject = "Hỗ trợ trực tuyến · " + label;
+            if (subject.length() > 160) {
+                subject = subject.substring(0, 160).trim();
+            }
+            String description = "Phiên chat hỗ trợ trực tuyến từ bong bóng chat Moki Rescue.";
+            jdbc.update(
+                    "INSERT INTO public.support_tickets(id, owner_id, subject, description) VALUES (?, ?, ?, ?)",
+                    ticketId,
+                    actor.id(),
+                    subject,
+                    description);
+            audit.record(actor.id(), "support.live_chat_opened", "support_ticket", ticketId);
+            return detail(actor, ticketId);
+        });
+    }
+
     public Page<Message> messages(Actor actor, UUID id, Instant before, UUID beforeId, int limit) {
         detail(actor, id);
         return page(jdbc, """
                 SELECT t.*, p.display_name AS author_name FROM public.support_messages t
                 LEFT JOIN public.profiles p ON p.id = t.author_id
                 WHERE t.ticket_id = ? AND (NOT t.internal OR ?)
-                """, List.of(id, admin(actor)), before, beforeId, limit, MESSAGE, Message::createdAt, Message::id);
+                """, List.of(id, admin(actor)), before, beforeId, limit, messageMapper, Message::createdAt, Message::id);
     }
 
     private Ticket locked(Actor actor, UUID id) {
@@ -96,15 +167,23 @@ public class SupportTicketService {
     }
 
     public void reply(Actor actor, UUID id, SendMessage input) {
-        String body = clean(input.body(), 1, 4000);
+        boolean hasImage = input.imageBase64() != null && !input.imageBase64().isBlank();
+        String trimmedBody = input.body() == null ? "" : input.body().trim();
+        if (trimmedBody.isEmpty() && !hasImage) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "Vui lòng nhập nội dung hoặc chọn ảnh đính kèm.");
+        }
+        String body = trimmedBody.isEmpty() ? "" : clean(trimmedBody, 1, 4000);
         if (input.internal()) requireAdmin(actor);
+        SupportAttachmentSigner.DecodedImage decodedImage = hasImage
+                ? signer.decodeAndValidateImage(input.imageBase64())
+                : null;
         transactions.executeWithoutResult(tx -> {
             lockActor(jdbc, actor);
             Ticket ticket = locked(actor, id);
             var duplicate = jdbc.query("""
                     SELECT t.*, NULL::TEXT AS author_name FROM public.support_messages t
                     WHERE t.id = ? AND t.ticket_id = ? AND t.author_id = ?
-                    """, MESSAGE, input.id(), id, actor.id());
+                    """, messageMapper, input.id(), id, actor.id());
             if (!duplicate.isEmpty()) {
                 if (!duplicate.get(0).body().equals(body) || duplicate.get(0).internal() != input.internal()) throw conflict();
                 return;
@@ -113,16 +192,47 @@ public class SupportTicketService {
                 throw new ApiException(HttpStatus.CONFLICT, "SUPPORT_CLOSED", "Phiếu đã đóng, không thể gửi thêm tin nhắn.");
             Integer recent = jdbc.queryForObject("SELECT COUNT(*) FROM public.support_messages WHERE author_id = ? AND created_at > NOW() - INTERVAL '1 minute'", Integer.class, actor.id());
             if (recent != null && recent >= 30) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "API_RATE_LIMITED", "Bạn gửi quá nhanh. Vui lòng chờ một chút.");
-            jdbc.update("INSERT INTO public.support_messages(id, ticket_id, author_id, author_role, body, internal) VALUES (?, ?, ?, ?, ?, ?)",
-                    input.id(), id, actor.id(), actor.role(), body, input.internal());
+            UUID attachmentId = null;
+            if (decodedImage != null) {
+                attachmentId = UUID.randomUUID();
+                jdbc.update(
+                        "INSERT INTO public.support_attachments(id, ticket_id, uploader_id, content_type, byte_size, data) VALUES (?, ?, ?, ?, ?, ?)",
+                        attachmentId,
+                        id,
+                        actor.id(),
+                        decodedImage.contentType(),
+                        decodedImage.data().length,
+                        decodedImage.data());
+                jdbc.update(
+                        "INSERT INTO public.support_messages(id, ticket_id, author_id, author_role, body, internal, attachment_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        input.id(), id, actor.id(), actor.role(), body, input.internal(), attachmentId);
+            } else {
+                jdbc.update(
+                        "INSERT INTO public.support_messages(id, ticket_id, author_id, author_role, body, internal) VALUES (?, ?, ?, ?, ?, ?)",
+                        input.id(), id, actor.id(), actor.role(), body, input.internal());
+            }
             String next = input.internal() ? ticket.status() : admin(actor) ? "waiting_user" : "open";
             jdbc.update("UPDATE public.support_tickets SET status = ?, updated_at = NOW(), version = version + 1 WHERE id = ?", next, id);
             if (!input.internal()) {
                 if (admin(actor)) notifyOwner(ticket, "support-message:" + input.id(), "Hỗ trợ đã có phản hồi");
-                else notifyAdmins(actor, id, "support-message:" + input.id(), "Người dùng phản hồi phiếu hỗ trợ");
+                else notifyAdmins(actor, id, "support-message:" + input.id(), hasImage ? "Người dùng gửi ảnh & tin nhắn hỗ trợ" : "Người dùng phản hồi phiếu hỗ trợ");
             }
             audit.record(actor.id(), input.internal() ? "support.internal_note" : "support.replied", "support_ticket", id);
         });
+    }
+
+    public AttachmentData getSignedAttachment(UUID attachmentId, long exp, String sig) {
+        if (!signer.verify(attachmentId, exp, sig)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Liên kết ảnh không hợp lệ hoặc đã hết hạn.");
+        }
+        var rows = jdbc.query(
+                "SELECT content_type, data FROM public.support_attachments WHERE id = ?",
+                (rs, row) -> new AttachmentData(rs.getString("content_type"), rs.getBytes("data")),
+                attachmentId);
+        if (rows.isEmpty()) {
+            throw missing();
+        }
+        return rows.get(0);
     }
 
     public void changeStatus(Actor actor, UUID id, ChangeStatus input) {

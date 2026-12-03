@@ -19,6 +19,7 @@ import { useAuthStore } from '@/src/stores/authStore';
 import { startPushNotificationSync } from '@/src/features/notifications/pushNotifications';
 import { AppErrorBoundary } from '@/src/components/AppErrorBoundary';
 import { DispatchSupportEntry, DispatchSupportProvider } from '@/src/features/support/DispatchSupport';
+import { LiveSupportBubble } from '@/src/features/support/LiveSupportBubble';
 import { hasCurrentConsent } from '@/src/features/auth/access';
 import { useI18n } from '@/src/i18n';
 import {
@@ -185,6 +186,7 @@ export default function RootLayout() {
                   <WebWorkspace>
                     <AppNavigator />
                   </WebWorkspace>
+                  <LiveSupportBubble />
                   <CustomerCaseNotice />
                   <DialogHost />
                   <FunctionNoticeAcknowledgement />

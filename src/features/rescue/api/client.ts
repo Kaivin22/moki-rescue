@@ -9,6 +9,12 @@ const baseUrl = String(Constants.expoConfig?.extra?.apiUrl ?? '')
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
 
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${baseUrl}${normalized}`;
+}
+
 interface ErrorPayload {
   code?: string;
   message?: string;
@@ -35,6 +41,8 @@ export function isRescueConnectionError(error: unknown): boolean {
 
 const ENGLISH_API_ERRORS: Record<string, string> = {
   INVALID_USER_FILTER: 'Choose a valid account filter.',
+  INVALID_ATTACHMENT: 'Only JPG, PNG, or WebP images up to 2 MB are supported.',
+  INVALID_INPUT: 'Please enter a message or attach a photo before sending.',
   USER_EMAIL_IN_USE: 'This email is already used by another account.',
   INVALID_ACCOUNT_PHONE: 'Enter a valid Vietnamese contact phone number.',
   USER_CHANGED: 'This account changed. Reload it before saving or deleting.',

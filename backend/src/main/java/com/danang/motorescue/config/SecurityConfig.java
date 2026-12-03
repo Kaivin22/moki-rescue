@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/health", "/api/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/catalog/support-contact").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/support/attachments/*").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .addFilterBefore(new RequestCorrelationFilter(), BearerTokenAuthenticationFilter.class)

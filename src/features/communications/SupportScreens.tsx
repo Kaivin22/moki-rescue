@@ -4,10 +4,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { randomUUID } from 'expo-crypto';
 import { Redirect, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Image, Pressable, Switch, Text, View } from 'react-native';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { NavigationCard } from '@/src/components/atoms/NavigationCard';
+import { resolveApiUrl } from '@/src/features/rescue/api/client';
+import { pickChatImage, type PickedChatImage } from '@/src/features/support/chatImagePicker';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useI18n } from '@/src/i18n';
 import { communicationApi as api, nextCursor, type Cursor, type TicketStatus } from './api';
@@ -237,6 +239,8 @@ function SupportDetail({ id }: { id: string }) {
   const client = useQueryClient();
   const live = useLiveScreen();
   const [body, setBody] = useState('');
+  const [pickedImage, setPickedImage] = useState<PickedChatImage | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [internal, setInternal] = useState(false);
   const [note, setNote] = useState('');
   const decisionVersion = useRef<number | null>(null);
@@ -253,16 +257,23 @@ function SupportDetail({ id }: { id: string }) {
     queryFn: ({ pageParam }) => api.messages(id, pageParam),
     getNextPageParam: nextCursor,
     enabled: !!query.data && live,
-    refetchInterval: live ? 10000 : false,
+    refetchInterval: live ? 5000 : false,
   });
   const refresh = () => client.invalidateQueries({ queryKey: ['communication'] });
   const reply = useMutation({
     mutationFn: () => {
-      const payload = { body: body.trim(), internal: admin && internal };
+      const payload = {
+        body: body.trim(),
+        internal: admin && internal,
+        imageBase64: pickedImage?.base64 ?? null,
+        imageContentType: pickedImage?.contentType ?? null,
+      };
       return api.reply(id, { ...payload, id: submissionId(draft, payload) });
     },
     onSuccess: () => {
       setBody('');
+      setPickedImage(null);
+      setPickError(null);
       draft.current = null;
       void refresh();
     },
@@ -333,9 +344,18 @@ function SupportDetail({ id }: { id: string }) {
                   : `${message.authorName ?? audienceLabel(message.authorRole, en)} · ${audienceLabel(message.authorRole, en)}`}
               </Text>
               <Text style={s.body}>{dateText(message.createdAt, en)}</Text>
-              <Text selectable style={s.body}>
-                {message.body}
-              </Text>
+              {message.attachmentUrl ? (
+                <Image
+                  source={{ uri: resolveApiUrl(message.attachmentUrl) }}
+                  style={{ width: 240, height: 180, borderRadius: 12, marginVertical: 4 }}
+                  resizeMode="cover"
+                />
+              ) : null}
+              {message.body ? (
+                <Text selectable style={s.body}>
+                  {message.body}
+                </Text>
+              ) : null}
             </View>
           ))}
           {closed ? (
@@ -375,6 +395,37 @@ function SupportDetail({ id }: { id: string }) {
                 multiline
                 editable={!busy}
               />
+              {pickedImage ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Image
+                    source={{ uri: pickedImage.previewUri }}
+                    style={{ width: 56, height: 56, borderRadius: 10 }}
+                  />
+                  <Pressable
+                    onPress={() => setPickedImage(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel={en ? 'Remove photo' : 'Bỏ ảnh đã chọn'}
+                  >
+                    <Text style={s.error}>{en ? 'Remove photo' : 'Bỏ ảnh'}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {pickError ? <Text style={s.error}>{pickError}</Text> : null}
+              <AppButton
+                title={en ? 'Attach photo' : 'Đính kèm hình ảnh'}
+                variant="outline"
+                disabled={busy}
+                onPress={() => {
+                  setPickError(null);
+                  void pickChatImage()
+                    .then((img) => {
+                      if (img) setPickedImage(img);
+                    })
+                    .catch((err) =>
+                      setPickError(err instanceof Error ? err.message : 'Không chọn được ảnh.'),
+                    );
+                }}
+              />
               {reply.isError && (
                 <Text accessibilityRole="alert" style={s.error}>
                   {errorText(reply.error, en)}
@@ -391,7 +442,7 @@ function SupportDetail({ id }: { id: string }) {
                       : 'Gửi phản hồi'
                 }
                 loading={reply.isPending}
-                disabled={!body.trim() || decision.isPending}
+                disabled={(!body.trim() && !pickedImage) || decision.isPending}
                 onPress={() => reply.mutate()}
               />
             </View>

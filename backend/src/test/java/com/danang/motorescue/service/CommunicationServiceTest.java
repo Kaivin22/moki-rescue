@@ -138,7 +138,16 @@ class CommunicationServiceTest {
     }
     @Test void adminCannotCreateTicketOnBehalfOfUser() {
         assertThatThrownBy(() -> support.create(admin, new CreateTicket(UUID.randomUUID(), "Title", "Description"))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> support.openLiveChatSession(admin)).isInstanceOf(ApiException.class);
         assertThat(jdbc.statements).isEmpty();
+    }
+    @Test void imageOnlyReplyInsertsAttachmentAndMessage() {
+        jdbc.ticket = ticket("open", 0);
+        String pngBase64 = java.util.Base64.getEncoder().encodeToString(
+                new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00});
+        support.reply(customer, jdbc.ticket.id(), new SendMessage(UUID.randomUUID(), "", false, pngBase64, "image/png"));
+        assertThat(jdbc.writes).anyMatch(sql -> sql.contains("public.support_attachments"));
+        assertThat(jdbc.writes).anyMatch(sql -> sql.contains("attachment_id"));
     }
     @Test void rateLimitPreventsReplyWrites() {
         jdbc.ticket = ticket("open", 0); jdbc.count = 30;
