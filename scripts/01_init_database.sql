@@ -1,9 +1,9 @@
 -- FILE TỰ SINH: node scripts/build-init-sql.cjs; không sửa riêng.
--- CÀI MỚI + KIỂM TRA schema/quyền/RLS đến V24 trong CÙNG transaction.
+-- CÀI MỚI + KIỂM TRA schema/quyền/RLS đến V4 trong CÙNG transaction.
 -- Dán TOÀN BỘ file vào Supabase SQL Editor và Run MỘT LẦN trên public trống.
 -- Kiểm tra thất bại thì transaction không commit; không bỏ qua guard để ép chạy.
 -- Không cần chạy migration backend hoặc file verify riêng.
--- Đã gồm mọi sửa lỗi đến V24 và quyền tạo tài khoản test; không chạy SQL vá lẻ.
+-- Đã gồm mọi sửa lỗi đến V4 và quyền tạo tài khoản test; không chạy SQL vá lẻ.
 -- Không seed demo/reset/Auth settings/mật khẩu; tùy chọn 02_seed_demo_teams.sql sau đó.
 -- Database đang có dữ liệu: KHÔNG chạy lại init; đọc scripts/README.md.
 -- SHA256 tính trên SQL được nhúng, UTF-8 chuẩn hóa CRLF thành LF.
@@ -1322,8 +1322,13 @@ END;
 $$;
 -- END SOURCE: B1__initial_schema.sql
 
--- BEGIN SOURCE: V2__prevent_offer_accept_deadlock.sql
--- SHA256: 1f9e2e95de605dedbf890f400e6117a151dab4d362bc4d531c698f46285d9071
+-- BEGIN SOURCE: V2__dispatch_routing_and_operations.sql
+-- SHA256: 3113a8595eb1e8d04d2895e5f25970e5b7f92a4e5169ed6de9effc59de388f3e
+-- Consolidated migration V2 (formerly V2-V10): offer acceptance locking, dispatch recovery, push outbox, admin role merge, fair dispatch, route snapshots, Da Nang coverage, and shop-based dispatch.
+
+-- ==========================================================================
+-- Section: V2__prevent_offer_accept_deadlock.sql
+-- ==========================================================================
 -- Every accept transaction for the same rescue request must lock rows in the
 -- same order. Locking each provider's offer first can deadlock when both later
 -- update the shared request and all pending offers.
@@ -1417,10 +1422,10 @@ BEGIN
   RETURN selected_offer.request_id;
 END;
 $$;
--- END SOURCE: V2__prevent_offer_accept_deadlock.sql
 
--- BEGIN SOURCE: V3__durable_dispatch_recovery.sql
--- SHA256: 52059b74ade5a015a9ccf3302d3bad18b534110ab041c7efff637d8e356f85e7
+-- ==========================================================================
+-- Section: V3__durable_dispatch_recovery.sql
+-- ==========================================================================
 -- The request and its recovery job commit together, including retry/reassignment.
 CREATE TABLE public.dispatch_recovery_jobs (
   request_id UUID PRIMARY KEY REFERENCES public.rescue_requests(id) ON DELETE CASCADE,
@@ -1458,10 +1463,10 @@ FOR EACH ROW EXECUTE FUNCTION public.sync_dispatch_recovery_job();
 -- Recover requests stranded before this migration was deployed as well.
 INSERT INTO public.dispatch_recovery_jobs(request_id)
 SELECT id FROM public.rescue_requests WHERE status = 'searching';
--- END SOURCE: V3__durable_dispatch_recovery.sql
 
--- BEGIN SOURCE: V4__durable_push_outbox.sql
--- SHA256: b426441bd0da5779edb4c590b36d17f4a2b6a1568fae0006b4e90c5980c3e89d
+-- ==========================================================================
+-- Section: V4__durable_push_outbox.sql
+-- ==========================================================================
 CREATE TABLE public.push_outbox (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id UUID NOT NULL REFERENCES public.push_devices(id) ON DELETE CASCADE,
@@ -1484,10 +1489,10 @@ REVOKE ALL ON public.push_outbox FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_outbox TO motorescue_api;
 COMMENT ON TABLE public.push_outbox IS
   'Durable per-installation notification metadata only; never store tokens, coordinates or free-text notes here.';
--- END SOURCE: V4__durable_push_outbox.sql
 
--- BEGIN SOURCE: V5__merge_dispatcher_into_admin.sql
--- SHA256: 47ec1d5a55dc899292176f9ef82e3838d3908b14db475d343c0f94a52c10f5ef
+-- ==========================================================================
+-- Section: V5__merge_dispatcher_into_admin.sql
+-- ==========================================================================
 -- Hệ thống tự động điều phối ca; quản trị viên vận hành xử lý các trường hợp ngoại lệ.
 -- Chuyển tài khoản điều phối viên cũ sang admin trước khi thu hẹp miền giá trị vai trò.
 UPDATE public.profiles
@@ -1513,19 +1518,19 @@ $$;
 
 COMMENT ON FUNCTION public.is_dispatch_staff() IS
   'Tên hàm được giữ để tương thích lược đồ; chỉ vai trò admin được xem là nhân sự vận hành.';
--- END SOURCE: V5__merge_dispatcher_into_admin.sql
 
--- BEGIN SOURCE: V6__index_provider_service_experience.sql
--- SHA256: 8a24f42a45e244bcdae95673b74b7c1cd8a5fd68f4f9ede79463cbaee4722a62
+-- ==========================================================================
+-- Section: V6__index_provider_service_experience.sql
+-- ==========================================================================
 -- Matching counts completed requests for the same provider and service type.
 -- Keep that lookup bounded as request history grows.
 CREATE INDEX rescue_requests_provider_service_completed_idx
   ON public.rescue_requests(assigned_provider_id, service_code)
   WHERE status = 'completed' AND assigned_provider_id IS NOT NULL;
--- END SOURCE: V6__index_provider_service_experience.sql
 
--- BEGIN SOURCE: V7__configurable_fair_dispatch.sql
--- SHA256: 9f46b1fd578422eac716ef736c21c07ded61770aafbe4857955e76916758c799
+-- ==========================================================================
+-- Section: V7__configurable_fair_dispatch.sql
+-- ==========================================================================
 -- Dispatch policy belongs to each service type so experiments can change
 -- priorities without changing the matching flow or rebuilding the backend.
 ALTER TABLE public.service_types
@@ -1588,10 +1593,10 @@ CREATE POLICY provider_dispatch_stats_no_client_access ON public.provider_dispat
 
 REVOKE ALL ON public.provider_dispatch_stats FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.provider_dispatch_stats TO motorescue_api;
--- END SOURCE: V7__configurable_fair_dispatch.sql
 
--- BEGIN SOURCE: V8__assignment_route_snapshot.sql
--- SHA256: 44c298178753d09c6bc30312ab7863d8605427602648dcf6809d5c0bf1019eca
+-- ==========================================================================
+-- Section: V8__assignment_route_snapshot.sql
+-- ==========================================================================
 -- A fixed position for the reference route, independent of later provider GPS.
 ALTER TABLE public.rescue_requests
   ADD COLUMN assigned_provider_latitude DOUBLE PRECISION CHECK (assigned_provider_latitude BETWEEN -90 AND 90),
@@ -1633,10 +1638,10 @@ UPDATE public.case_attention_flags
 SET status = 'resolved', resolved_at = NOW(),
     resolution_note = 'Live GPS tracking retired; navigation handled by external map app.'
 WHERE code = 'provider_gps_stale' AND status = 'open';
--- END SOURCE: V8__assignment_route_snapshot.sql
 
--- BEGIN SOURCE: V9__align_demo_service_coverage.sql
--- SHA256: d93e8aad5b5532eef6c7dd6f304811f9a43eb6a4c62a081cdb51b83583f2ae0e
+-- ==========================================================================
+-- Section: V9__align_demo_service_coverage.sql
+-- ==========================================================================
 -- Routing dataset: routing/data/wsl-demo-20260909/map.osm (Overpass bbox).
 -- This is a demo operating limit, NOT the administrative boundary of Da Nang.
 -- Being inside this envelope does not guarantee a routable road segment.
@@ -1697,10 +1702,10 @@ UPDATE public.provider_members
 SET is_available = FALSE, available_since = NULL,
     last_latitude = NULL, last_longitude = NULL, location_accuracy_m = NULL
 WHERE is_available AND NOT public.api_is_in_service_area(last_latitude, last_longitude);
--- END SOURCE: V9__align_demo_service_coverage.sql
 
--- BEGIN SOURCE: V10__shop_dispatch_and_provider_approval.sql
--- SHA256: b3c38223cc0055d24013672177ba29b663406ed33814cdb80cd5710d199af3e7
+-- ==========================================================================
+-- Section: V10__shop_dispatch_and_provider_approval.sql
+-- ==========================================================================
 -- Keep approved members approved. Only newly enrolled members await a decision.
 ALTER TABLE public.provider_members DROP CONSTRAINT provider_members_status_check;
 ALTER TABLE public.provider_members ADD CONSTRAINT provider_members_status_check
@@ -1765,10 +1770,15 @@ WHERE rr.status = 'offered' AND EXISTS (
 );
 UPDATE public.dispatch_offers SET status = 'withdrawn'
 WHERE status = 'pending';
--- END SOURCE: V10__shop_dispatch_and_provider_approval.sql
+-- END SOURCE: V2__dispatch_routing_and_operations.sql
 
--- BEGIN SOURCE: V11__notification_inbox_and_support.sql
--- SHA256: b1e0fb89b639792efc0ef923a4c9b0ab6664ef8b9814d4d4e2346dbee1d09c86
+-- BEGIN SOURCE: V3__communications_working_hours_and_partners.sql
+-- SHA256: c96547d532d0ff3d5436b5ad6b14e3e7c52afffdd84b1c25aa039761786df381
+-- Consolidated migration V3 (formerly V11-V15): notification inbox & support tickets, shop address, gasoline-only scope, shop working hours, and partner enrollment.
+
+-- ==========================================================================
+-- Section: V11__notification_inbox_and_support.sql
+-- ==========================================================================
 -- In-app delivery is persistent and independent of device push registration.
 CREATE TABLE public.user_notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1871,10 +1881,10 @@ REVOKE ALL ON public.user_notifications, public.support_tickets, public.support_
 FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_notifications, public.support_tickets,
 public.support_messages, public.announcements TO motorescue_api;
--- END SOURCE: V11__notification_inbox_and_support.sql
 
--- BEGIN SOURCE: V12__shop_address.sql
--- SHA256: 641f6ae5fa9e0b6fb3de277928afde024f3aa9351a49c5a5bde225ff3958c0f3
+-- ==========================================================================
+-- Section: V12__shop_address.sql
+-- ==========================================================================
 -- Human-readable shop address is separate from the routing coordinate.
 -- Existing coordinates, assignments and dispatch state are deliberately untouched.
 ALTER TABLE public.rescue_teams
@@ -1882,10 +1892,10 @@ ALTER TABLE public.rescue_teams
 COMMENT ON COLUMN public.rescue_teams.base_address IS
   'Operator-confirmed display address. OSRM continues using base_latitude/base_longitude; editing the text never geocodes or moves the pin automatically.';
 NOTIFY pgrst, 'reload schema';
--- END SOURCE: V12__shop_address.sql
 
--- BEGIN SOURCE: V13__gasoline_rescue_scope.sql
--- SHA256: 83c81ae3d09346315693e0a924eca1e083117a0988b07ee7a591f53bb679c296
+-- ==========================================================================
+-- Section: V13__gasoline_rescue_scope.sql
+-- ==========================================================================
 -- Retire electric-motorcycle services without deleting catalog/history records.
 -- Existing assigned cases remain readable and can be completed/cancelled normally.
 UPDATE public.service_types SET is_active = FALSE WHERE code = 'electric_battery';
@@ -1897,10 +1907,10 @@ ALTER TABLE public.team_capabilities ADD CONSTRAINT team_capabilities_gasoline_s
   CHECK (service_code <> 'electric_battery' OR NOT is_active);
 
 NOTIFY pgrst, 'reload schema';
--- END SOURCE: V13__gasoline_rescue_scope.sql
 
--- BEGIN SOURCE: V14__shop_working_hours.sql
--- SHA256: 7d2b81e9f91599d9bdd03781ddd0d355c8c8a52ffbc7120bbcf59a726c3db386
+-- ==========================================================================
+-- Section: V14__shop_working_hours.sql
+-- ==========================================================================
 -- Shop receiving hours, in Vietnam time. Empty schedule means closed.
 ALTER TABLE public.rescue_teams
   ADD COLUMN receiving_paused BOOLEAN NOT NULL DEFAULT FALSE,
@@ -2137,10 +2147,10 @@ BEGIN
   RETURN selected_offer.request_id;
 END;
 $$;
--- END SOURCE: V14__shop_working_hours.sql
 
--- BEGIN SOURCE: V15__partner_enrollment.sql
--- SHA256: d61f8075f4aad87286a412c243fbe788961ebb7509ce933759b1ae97dab22181
+-- ==========================================================================
+-- Section: V15__partner_enrollment.sql
+-- ==========================================================================
 -- Representative authority is separate from the global customer/provider/admin role.
 CREATE TABLE public.shop_applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2206,10 +2216,15 @@ BEGIN
     FROM auth.users u JOIN public.profiles p ON p.id = u.id
     WHERE ltrim(u.phone, '+') = ltrim(search_phone, '+') AND p.is_active;
 END $$;
--- END SOURCE: V15__partner_enrollment.sql
+-- END SOURCE: V3__communications_working_hours_and_partners.sql
 
--- BEGIN SOURCE: V16__simplify_rescue_flow.sql
--- SHA256: f489336b1d5bb6ed637d0200eba22f01568f7c8b6b8bc835587ec55167f5ff8c
+-- BEGIN SOURCE: V4__streamlined_flow_tracking_and_accounts.sql
+-- SHA256: 1dead153c306403cd6028da3a4e9be5024d9dc997cf8d773ba5302e49d5c089e
+-- Consolidated migration V4 (formerly V16-V25): streamlined rescue flow, customer case contact, personal history, email accounts, provider departure origin, live tracking, operator user management, support contact, and function notices.
+
+-- ==========================================================================
+-- Section: V16__simplify_rescue_flow.sql
+-- ==========================================================================
 -- Initial estimate is attached to an assignment, not a payment or final invoice.
 ALTER TABLE public.rescue_requests ADD COLUMN base_price_vnd BIGINT
   CHECK (base_price_vnd BETWEEN 0 AND 100000000);
@@ -2304,10 +2319,9 @@ BEGIN
 END;
 $$;
 
--- END SOURCE: V16__simplify_rescue_flow.sql
-
--- BEGIN SOURCE: V17__streamline_case_experience.sql
--- SHA256: da193a5d34c8c7a1ce776de787f177236bbaed17cfbe24c927fac4b66063b19f
+-- ==========================================================================
+-- Section: V17__streamline_case_experience.sql
+-- ==========================================================================
 -- Provider records arrival and completion; customer quote consent remains required.
 CREATE OR REPLACE FUNCTION public.enforce_request_state_machine()
 RETURNS TRIGGER
@@ -2416,10 +2430,10 @@ $$;
 REVOKE ALL ON FUNCTION public.group_admin_rescue_notification() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER group_admin_rescue_notification BEFORE INSERT ON public.user_notifications
 FOR EACH ROW EXECUTE FUNCTION public.group_admin_rescue_notification();
--- END SOURCE: V17__streamline_case_experience.sql
 
--- BEGIN SOURCE: V18__customer_case_contact.sql
--- SHA256: 1d02da137b75569913c24552340f11c138eced3df9341a0c255adf272a0f6bb7
+-- ==========================================================================
+-- Section: V18__customer_case_contact.sql
+-- ==========================================================================
 -- Share a customer's login phone only with the assigned provider or an operator
 -- during an active assignment. Runtime still has no general auth.users access.
 CREATE FUNCTION public.api_customer_case_phone(request_id UUID, viewer_id UUID)
@@ -2441,10 +2455,10 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.api_customer_case_phone(UUID, UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.api_customer_case_phone(UUID, UUID) TO motorescue_api;
--- END SOURCE: V18__customer_case_contact.sql
 
--- BEGIN SOURCE: V19__personal_history_and_admin_edits.sql
--- SHA256: 72193241380f0bd1a11841c53259bb3b40aaee08fa59b4ad0c7ccefc6f898f2f
+-- ==========================================================================
+-- Section: V19__personal_history_and_admin_edits.sql
+-- ==========================================================================
 ALTER TABLE public.user_notifications ADD COLUMN deleted_at TIMESTAMPTZ;
 GRANT INSERT ON public.service_types TO motorescue_api;
 CREATE INDEX user_notifications_visible_idx ON public.user_notifications(user_id, created_at DESC, id DESC)
@@ -2461,10 +2475,10 @@ CREATE TABLE public.hidden_request_history (
 ALTER TABLE public.hidden_request_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.hidden_request_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.hidden_request_history TO motorescue_api;
--- END SOURCE: V19__personal_history_and_admin_edits.sql
 
--- BEGIN SOURCE: V20__email_accounts_contact_phone.sql
--- SHA256: 9c4da2acf5eb4eb8d380e1f5b0d7d5804f6a7b0b1a6cf63ecb58101b982c473d
+-- ==========================================================================
+-- Section: V20__email_accounts_contact_phone.sql
+-- ==========================================================================
 -- Contact details are supplied after email/Google sign-in. They are NOT verified
 -- identities and must never grant roles, ownership, or authorize membership.
 -- Keep contact data in private auth metadata, not public provider directories.
@@ -2517,10 +2531,10 @@ END $$;
 REVOKE ALL ON FUNCTION public.require_customer_contact_phone() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER rescue_require_customer_contact BEFORE INSERT ON public.rescue_requests
 FOR EACH ROW EXECUTE FUNCTION public.require_customer_contact_phone();
--- END SOURCE: V20__email_accounts_contact_phone.sql
 
--- BEGIN SOURCE: V21__provider_departure_origin.sql
--- SHA256: 39ebb6ebe4cb82302799393fd88e43c4f962374cbdca94594c917d9a3416f519
+-- ==========================================================================
+-- Section: V21__provider_departure_origin.sql
+-- ==========================================================================
 -- Only an explicit GPS selection has an expiry. Legacy coordinates without one
 -- do not opt a shop-based provider into location sharing.
 ALTER TABLE public.provider_members ADD COLUMN departure_expires_at TIMESTAMPTZ;
@@ -2600,10 +2614,10 @@ CREATE TRIGGER clear_resolved_offer_origin BEFORE UPDATE OF status ON public.dis
   FOR EACH ROW WHEN (NEW.status <> 'pending') EXECUTE FUNCTION public.clear_resolved_offer_origin();
 REVOKE ALL ON FUNCTION public.clear_readiness_gps(), public.clear_resolved_offer_origin()
   FROM PUBLIC, anon, authenticated, motorescue_api;
--- END SOURCE: V21__provider_departure_origin.sql
 
--- BEGIN SOURCE: V22__live_provider_tracking.sql
--- SHA256: 6b3e2b6d16824c99755dd4c2d9b0ac9b3d87dfdab2b43df8daff8e79a9b12896
+-- ==========================================================================
+-- Section: V22__live_provider_tracking.sql
+-- ==========================================================================
 -- One current point per case; road origins and dispatch ranking stay independent.
 CREATE TABLE public.provider_live_locations (
   request_id UUID PRIMARY KEY REFERENCES public.rescue_requests(id) ON DELETE CASCADE,
@@ -2632,10 +2646,10 @@ REVOKE ALL ON FUNCTION public.clear_provider_live_location() FROM PUBLIC, anon, 
 CREATE TRIGGER rescue_clear_live_location
 AFTER UPDATE OF status, assigned_provider_id ON public.rescue_requests
 FOR EACH ROW EXECUTE FUNCTION public.clear_provider_live_location();
--- END SOURCE: V22__live_provider_tracking.sql
 
--- BEGIN SOURCE: V23__operator_provider_contacts.sql
--- SHA256: 84ac0eafc5c8af4db5137447cf980061cdad27ee2ed8acd5abdebe4672dff49e
+-- ==========================================================================
+-- Section: V23__operator_provider_contacts.sql
+-- ==========================================================================
 -- Admin-only contact directory. Mobile database roles cannot read Auth contacts.
 CREATE FUNCTION public.api_operator_provider_contacts(target_team UUID, viewer_id UUID)
 RETURNS TABLE(user_id UUID, contact_phone TEXT)
@@ -2652,10 +2666,10 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.api_operator_provider_contacts(UUID, UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.api_operator_provider_contacts(UUID, UUID) TO motorescue_api;
--- END SOURCE: V23__operator_provider_contacts.sql
 
--- BEGIN SOURCE: V24__operator_user_management.sql
--- SHA256: 679edaaffd165bca31c25de036cd26c93fb253fa3af4e0b9093084fcf0288165
+-- ==========================================================================
+-- Section: V24__operator_user_management.sql
+-- ==========================================================================
 -- Keep case/review references when an administrator removes an app account.
 ALTER TABLE public.profiles ADD COLUMN deleted_at TIMESTAMPTZ;
 ALTER TABLE public.profiles ADD CONSTRAINT profiles_deleted_inactive
@@ -2700,7 +2714,75 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.api_account_enabled(UUID) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.api_account_enabled(UUID) TO motorescue_api;
--- END SOURCE: V24__operator_user_management.sql
+
+-- ==========================================================================
+-- Section: V25__operator_contact_and_function_notices.sql
+-- ==========================================================================
+-- A public support contact is explicitly published by an administrator.
+CREATE TABLE public.support_contact_settings (
+  singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+  phone TEXT CHECK (phone IS NULL OR phone ~ '^\+84[0-9]{9,10}$'),
+  hours TEXT NOT NULL DEFAULT '' CHECK (length(hours) <= 120),
+  version INTEGER NOT NULL DEFAULT 0,
+  updated_by UUID REFERENCES public.profiles(id),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO public.support_contact_settings(singleton) VALUES (TRUE);
+ALTER TABLE public.support_contact_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.support_contact_settings FROM PUBLIC, anon, authenticated;
+GRANT SELECT, UPDATE ON public.support_contact_settings TO motorescue_api;
+
+-- Visiting a function acknowledges its badge without suppressing important inbox dialogs.
+CREATE TABLE public.notification_section_reads (
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  section TEXT NOT NULL CHECK (section IN ('accounts','applications','teams','support','incidents',
+    'reviews','quality','dispatch','attention','announcements','cases','shop','inbox')),
+  seen_through TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY(user_id, section)
+);
+ALTER TABLE public.notification_section_reads ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.notification_section_reads FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.notification_section_reads TO motorescue_api;
+
+ALTER TABLE public.user_notifications ADD COLUMN attention_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+UPDATE public.user_notifications SET attention_at = created_at;
+CREATE FUNCTION public.notification_attention_time() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF (NEW.title,NEW.body) IS DISTINCT FROM (OLD.title,OLD.body)
+     OR (OLD.read_at IS NOT NULL AND NEW.read_at IS NULL) THEN
+    NEW.attention_at := clock_timestamp();
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.notification_attention_time() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER notification_attention_time BEFORE UPDATE ON public.user_notifications
+FOR EACH ROW EXECUTE FUNCTION public.notification_attention_time();
+
+CREATE OR REPLACE FUNCTION public.api_operator_users(viewer_id UUID)
+RETURNS TABLE(user_id UUID, display_name TEXT, email TEXT, contact_phone TEXT,
+  role TEXT, locale TEXT, account_active BOOLEAN, member_status TEXT,
+  team_id UUID, team_name TEXT, team_status TEXT, vehicle_label TEXT,
+  created_at TIMESTAMPTZ, last_sign_in_at TIMESTAMPTZ, version TEXT)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles p
+      WHERE p.id = viewer_id AND p.role = 'admin' AND p.is_active) THEN
+    RAISE EXCEPTION 'ADMIN_ROLE_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY SELECT p.id, p.display_name, u.email::TEXT,
+    COALESCE(public.account_contact_phone(p.id), pm.contact_phone_e164),
+    p.role, p.locale, p.is_active,
+    CASE WHEN p.role IN ('customer','admin') THEN 'active' ELSE COALESCE(pm.status, 'unassigned') END,
+    pm.team_id, t.name, t.status, pm.rescue_vehicle_label,
+    p.created_at, u.last_sign_in_at,
+    md5(p.updated_at::TEXT || COALESCE(u.updated_at::TEXT, '') || COALESCE(pm.updated_at::TEXT, ''))
+  FROM public.profiles p JOIN auth.users u ON u.id = p.id
+  LEFT JOIN public.provider_members pm ON pm.user_id = p.id
+  LEFT JOIN public.rescue_teams t ON t.id = pm.team_id
+  WHERE p.role IN ('customer','provider','admin') AND p.deleted_at IS NULL AND u.deleted_at IS NULL;
+END $$;
+-- END SOURCE: V4__streamlined_flow_tracking_and_accounts.sql
 
 -- BEGIN TEST SETUP PERMISSIONS
 -- Explicit grants survive a reset of public and do not rely on Supabase defaults.
@@ -2787,7 +2869,7 @@ BEGIN
     'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
     'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
     'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
-    'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
+    'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
     'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
     'provider_live_locations'
   ] LOOP
@@ -2955,7 +3037,7 @@ BEGIN
       'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
-      'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours',
+      'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
       'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
       'provider_live_locations'
     )
@@ -3590,4 +3672,4 @@ END $$;
 
 COMMIT;
 
-SELECT 'Database initialized through V24; schema/security checks passed. Optional: 02_seed_demo_teams.sql' AS result;
+SELECT 'Database initialized through V4; schema/security checks passed. Optional: 02_seed_demo_teams.sql' AS result;

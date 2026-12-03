@@ -160,10 +160,15 @@ describe('Moki Rescue schema contract', () => {
 
 const root = process.cwd();
 const migrationDirectory = path.join(root, 'backend', 'src', 'main', 'resources', 'db', 'migration');
-const fairDispatchMigration = fs.readFileSync(
-  path.join(migrationDirectory, 'V7__configurable_fair_dispatch.sql'),
-  'utf8',
-);
+const consolidatedV2 = fs
+  .readFileSync(path.join(migrationDirectory, 'V2__dispatch_routing_and_operations.sql'), 'utf8')
+  .replace(/\r\n/g, '\n');
+const sectionOf = (source: string, marker: string) => {
+  const start = source.indexOf(`-- Section: ${marker}`);
+  const next = source.indexOf('-- Section: ', start + 12);
+  return next >= 0 ? source.slice(start, next) : source.slice(start);
+};
+const fairDispatchMigration = sectionOf(consolidatedV2, 'V7__configurable_fair_dispatch.sql');
 const applicationConfig = fs.readFileSync(
   path.join(root, 'backend', 'src', 'main', 'resources', 'application.yml'),
   'utf8',
@@ -194,10 +199,8 @@ describe('versioned database migrations', () => {
 });
 
 const read = (name: string) => fs.readFileSync(path.join(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
-const migration = read('backend/src/main/resources/db/migration/V9__align_demo_service_coverage.sql');
-const shopMigration = read(
-  'backend/src/main/resources/db/migration/V10__shop_dispatch_and_provider_approval.sql',
-);
+const migration = sectionOf(consolidatedV2, 'V9__align_demo_service_coverage.sql');
+const shopMigration = sectionOf(consolidatedV2, 'V10__shop_dispatch_and_provider_approval.sql');
 
 describe('service coverage wiring (static contracts, not PostgreSQL execution)', () => {
   it('defines the demo coverage envelope without depending on local routing files', () => {

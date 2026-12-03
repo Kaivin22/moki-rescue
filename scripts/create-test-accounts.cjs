@@ -41,7 +41,8 @@ const ACCOUNTS = [
 const TEAMS = [
   {
     reference: 'TEST-AUTH-DN-01',
-    name: 'Đội kiểm thử đăng nhập Đà Nẵng',
+    name: 'Cửa hàng Hải Châu',
+    legacyName: 'Đội kiểm thử đăng nhập Đà Nẵng',
     latitude: 16.061,
     longitude: 108.2238,
     address: 'Khu vực trung tâm Hải Châu, Đà Nẵng (cửa hàng mô phỏng)',
@@ -49,7 +50,8 @@ const TEAMS = [
   },
   {
     reference: 'TEST-AUTH-DN-02',
-    name: 'Cửa hàng kiểm thử Mỹ An',
+    name: 'Cửa hàng Mỹ An',
+    legacyName: 'Cửa hàng kiểm thử Mỹ An',
     latitude: 16.041,
     longitude: 108.245,
     address: 'Khu vực Mỹ An, Đà Nẵng (cửa hàng mô phỏng)',
@@ -57,7 +59,8 @@ const TEAMS = [
   },
   {
     reference: 'TEST-AUTH-DN-03',
-    name: 'Cửa hàng kiểm thử Hòa Xuân',
+    name: 'Cửa hàng Hòa Xuân',
+    legacyName: 'Cửa hàng kiểm thử Hòa Xuân',
     latitude: 16.006,
     longitude: 108.225,
     address: 'Khu vực Hòa Xuân, Đà Nẵng (cửa hàng mô phỏng)',
@@ -293,7 +296,7 @@ async function setup(env, args) {
     );
     if (
       team &&
-      (team.name !== fixtureTeam.name ||
+      (![fixtureTeam.name, fixtureTeam.legacyName].includes(team.name) ||
         team.status === 'suspended' ||
         (team.verified_by && team.verified_by !== adminUser.id))
     ) {

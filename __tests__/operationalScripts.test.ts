@@ -95,7 +95,7 @@ describe('operational SQL safety contracts (static, not database execution)', ()
         original.replace('ALTER ROLE motorescue_api', 'ALTER ROLE different_role'),
       ),
     ).toThrow('B1 runtime-role block changed');
-    expect(cleanInstallContent('V11__notification_inbox_and_support.sql', original)).toBe(original);
+    expect(cleanInstallContent('V3__communications_working_hours_and_partners.sql', original)).toBe(original);
   });
 
   it('guards init before any app DDL, wraps it atomically and never resets the schema', () => {
@@ -177,7 +177,7 @@ describe('operational SQL safety contracts (static, not database execution)', ()
           (match) => match[1],
         ),
       );
-    expect(tables).toHaveLength(36);
+    expect(tables).toHaveLength(38);
     const existence = verify.slice(0, verify.indexOf('MISSING_TABLES'));
     const rls = verify.slice(verify.indexOf('DECLARE\n  unprotected'), verify.indexOf('RLS_DISABLED_ON'));
     for (const name of tables) {
