@@ -555,8 +555,20 @@ const Ferrofluid = ({
       antialias: false,
       depth: false,
       stencil: false,
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: true,
     });
     if (!container || !canvas || !gl) return undefined;
+
+    // Avoid blocking the main thread on software-emulated WebGL (e.g. SwiftShader, llvmpipe).
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    if (debugInfo) {
+      const renderer = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? '');
+      if (/swiftshader|llvmpipe|software|basic render/i.test(renderer)) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return undefined;
+      }
+    }
 
     const floatTargets = Boolean(gl.getExtension('EXT_color_buffer_float'));
     const sim = link(gl, SIM_FRAGMENT);
@@ -670,7 +682,7 @@ const Ferrofluid = ({
       const s = settingsRef.current;
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      const ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.round(width * ratio));
       canvas.height = Math.max(1, Math.round(height * ratio));
       view.width = canvas.width;
@@ -842,23 +854,35 @@ const Ferrofluid = ({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    let slowFrames = 0;
+    let throttledOut = false;
     const frame = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || throttledOut) return;
+      const start = performance.now();
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
       step(dt);
       draw(dt);
+      const elapsed = performance.now() - start;
+      if (elapsed > 85) {
+        slowFrames += 1;
+        if (slowFrames >= 3) {
+          throttledOut = true;
+          return;
+        }
+      } else {
+        slowFrames = 0;
+      }
       raf = requestAnimationFrame(frame);
     };
 
     const wake = () => {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && visible && !document.hidden && !throttledOut) raf = requestAnimationFrame(frame);
     };
 
     const resize = () => {
       layout();
-      draw(0);
       wake();
     };
 

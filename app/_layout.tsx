@@ -114,7 +114,7 @@ function AuthBootstrap({ children }: { children: React.ReactNode }) {
   if (!isHydrated) {
     return (
       <View style={[styles.boot, styles.authBoot]}>
-        <ActivityIndicator size="large" color={Colors.accent} />
+        <ActivityIndicator size="large" color={Colors.accent} accessibilityLabel="Đang tải Moki Rescue" />
         <DispatchSupportEntry connection variant="ghost" />
       </View>
     );
@@ -171,7 +171,11 @@ export default function RootLayout() {
   if (!fontsLoaded)
     return (
       <View style={styles.boot}>
-        <ActivityIndicator size="large" color={Colors.accent} />
+        <ActivityIndicator
+          size="large"
+          color={Colors.accent}
+          accessibilityLabel="Đang tải phông chữ Moki Rescue"
+        />
       </View>
     );
 

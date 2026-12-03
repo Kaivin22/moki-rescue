@@ -3,6 +3,11 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background:
+    radial-gradient(110% 75% at 15% 12%, rgba(146, 197, 253, 0.72) 0%, rgba(146, 197, 253, 0) 60%),
+    radial-gradient(95% 70% at 85% 20%, rgba(191, 223, 255, 0.78) 0%, rgba(191, 223, 255, 0) 58%),
+    radial-gradient(100% 80% at 50% 90%, rgba(125, 190, 250, 0.55) 0%, rgba(125, 190, 250, 0) 65%),
+    linear-gradient(180deg, #dff0fd 0%, #eef7ff 52%, #f7fbfd 100%);
 }
 
 .ferrofluid-canvas {

@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image } from 'react-native';
 import { BrandLogo } from '@/src/components/atoms/BrandLogo';
 import { useHasAppAccess } from '@/src/features/auth/access';
 import { NotificationEntry } from '@/src/features/communications/InboxScreens';
@@ -10,7 +9,12 @@ import { useCopy, useI18n } from '@/src/i18n';
 import { useAuthStore } from '@/src/stores/authStore';
 import './landing.css';
 
-const bridgePhoto = require('../../../assets/landing/dragon-bridge.jpg');
+const bridgePhotoAsset = require('../../../assets/landing/dragon-bridge.jpg') as
+  string | { uri?: string; default?: string };
+const bridgePhotoUri =
+  typeof bridgePhotoAsset === 'string'
+    ? bridgePhotoAsset
+    : (bridgePhotoAsset?.uri ?? bridgePhotoAsset?.default ?? '');
 
 const SERVICE_META = [
   { code: 'flat_tire', icon: 'construct-outline' as const },
@@ -417,7 +421,7 @@ export function LandingPage() {
             <button
               type="button"
               className="moki-language"
-              aria-label={language === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+              aria-label={language === 'vi' ? 'EN — Switch to English' : 'VI — Chuyển sang tiếng Việt'}
               onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
             >
               {language === 'vi' ? 'EN' : 'VI'}
@@ -476,11 +480,14 @@ export function LandingPage() {
               </div>
               <figure className="moki-hero-photo">
                 <div className="moki-photo-image">
-                  <Image
-                    source={bridgePhoto}
-                    accessibilityLabel={c.photoAlt}
-                    resizeMode="cover"
-                    style={{ width: '100%', height: '100%' }}
+                  <img
+                    src={bridgePhotoUri}
+                    alt={c.photoAlt}
+                    width={1024}
+                    height={683}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="moki-hero-img"
                   />
                 </div>
                 <div className="moki-photo-badge-top">
