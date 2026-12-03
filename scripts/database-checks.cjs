@@ -31,7 +31,7 @@ BEGIN
     'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
     'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
     'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
-    'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
+    'user_notifications', 'support_tickets', 'support_messages', 'support_attachments', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
     'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
     'provider_live_locations'
   ] LOOP
@@ -199,7 +199,7 @@ BEGIN
       'reviews', 'incident_reports', 'team_quality_alerts', 'push_devices',
       'push_delivery_receipts', 'audit_logs', 'assistant_usage_events', 'api_rate_limit_windows',
       'provider_dispatch_stats', 'dispatch_recovery_jobs', 'push_outbox',
-      'user_notifications', 'support_tickets', 'support_messages', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
+      'user_notifications', 'support_tickets', 'support_messages', 'support_attachments', 'announcements', 'team_working_hours', 'support_contact_settings', 'notification_section_reads',
       'shop_applications', 'team_representatives', 'team_invitations', 'hidden_request_history',
       'provider_live_locations'
     )
@@ -666,7 +666,7 @@ DECLARE
   client_role TEXT;
   privilege_name TEXT;
 BEGIN
-  FOREACH communication_table IN ARRAY ARRAY['user_notifications', 'support_tickets', 'support_messages', 'announcements'] LOOP
+  FOREACH communication_table IN ARRAY ARRAY['user_notifications', 'support_tickets', 'support_messages', 'support_attachments', 'announcements'] LOOP
     FOREACH client_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
       FOREACH privilege_name IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] LOOP
         IF has_table_privilege(client_role, 'public.' || communication_table, privilege_name) THEN
