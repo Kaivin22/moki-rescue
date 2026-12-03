@@ -217,10 +217,12 @@ export function AppButton({
           buttonVisualStyle,
         ]}
       >
-        {/* Spinner nằm chồng, crossfade với text */}
-        <Animated.View style={[styles.spinnerLayer, { opacity: spinnerOpacity }]} pointerEvents="none">
-          <ActivityIndicator color={getSpinnerColor()} />
-        </Animated.View>
+        {/* Spinner nằm chồng, chỉ mount khi đang loading để tránh role="progressbar" ẩn và tiết kiệm compositor */}
+        {loading ? (
+          <Animated.View style={[styles.spinnerLayer, { opacity: spinnerOpacity }]} pointerEvents="none">
+            <ActivityIndicator color={getSpinnerColor()} accessibilityLabel={accessibilityLabel || title} />
+          </Animated.View>
+        ) : null}
 
         <Animated.View style={[styles.contentRow, { opacity: textOpacity }]}>
           {leftIcon ? <Ionicons name={leftIcon} size={size === 'sm' ? 18 : 20} color={iconColor} /> : null}
