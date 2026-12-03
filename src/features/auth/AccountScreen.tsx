@@ -65,7 +65,7 @@ export function AuthShell({
   subtitle,
   children,
   back = true,
-  showScene = false,
+  showScene = true,
 }: {
   title: string;
   subtitle: string;
@@ -395,7 +395,7 @@ export function AccountScreen({ mode }: { mode: 'login' | 'register' | 'forgot' 
     }
   }
   return (
-    <AuthShell title={title} subtitle={subtitle} back={mode !== 'login'} showScene={mode === 'login'}>
+    <AuthShell title={title} subtitle={subtitle} back={mode !== 'login'} showScene>
       {mode === 'register' && (
         <AuthField
           icon="person"

@@ -420,4 +420,42 @@ public final class ApiModels {
     public record PushDeviceDeleteRequest(
             @NotBlank @Pattern(regexp = "^(ExponentPushToken|ExpoPushToken)\\[[A-Za-z0-9_-]+]$") String token,
             @NotNull UUID installationId) {}
+
+    public record LiveProviderSlot(
+            UUID providerId,
+            String providerName,
+            UUID teamId,
+            String teamName,
+            boolean online,
+            String departureMode,
+            UUID activeRequestId,
+            String activeRequestStatus,
+            UUID pendingOfferId,
+            UUID pendingOfferRequestId,
+            String pendingOfferServiceLabel,
+            String pendingOfferPickupLabel,
+            Integer pendingOfferDistanceM,
+            Integer pendingOfferEtaSeconds,
+            Instant pendingOfferExpiresAt) {}
+
+    public record LiveOfferWave(
+            UUID offerId,
+            UUID requestId,
+            String serviceLabel,
+            String pickupAreaLabel,
+            String requestStatus,
+            UUID providerId,
+            String providerName,
+            String teamName,
+            String offerStatus,
+            int roadDistanceM,
+            int etaSeconds,
+            Instant offeredAt,
+            Instant expiresAt,
+            Instant respondedAt) {}
+
+    public record LiveDispatchSnapshot(
+            Instant serverTime,
+            List<LiveProviderSlot> providers,
+            List<LiveOfferWave> recentOffers) {}
 }

@@ -24,6 +24,7 @@ import { AppButton } from '@/src/components/atoms/AppButton';
 import { NavigationCard } from '@/src/components/atoms/NavigationCard';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { useFunctionNotices } from '@/src/features/communications/useFunctionNotices';
+import { LiveDispatchBoard } from '@/src/features/operator/LiveDispatchBoard';
 import { canChangeAvailability } from '@/src/features/rescue/availabilityPolicy';
 
 const COPY = {
@@ -536,6 +537,7 @@ export function OperationsWorkspace() {
 
         {isStaff ? (
           <>
+            <LiveDispatchBoard />
             <AppInput
               accessibilityLabel={english ? 'Search dispatch' : 'Tìm kiếm điều phối'}
               placeholder={english ? 'Shop, service or address' : 'Tìm cửa hàng, dịch vụ hoặc địa chỉ'}

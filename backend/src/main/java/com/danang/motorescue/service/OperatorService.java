@@ -21,8 +21,12 @@ import com.danang.motorescue.model.ApiModels.ProviderMemberResponse;
 import com.danang.motorescue.model.ApiModels.ProviderDirectoryResponse;
 import com.danang.motorescue.model.ApiModels.TeamLocationRequest;
 import com.danang.motorescue.model.ApiModels.AuditLogResponse;
+import com.danang.motorescue.model.ApiModels.LiveDispatchSnapshot;
+import com.danang.motorescue.model.ApiModels.LiveOfferWave;
+import com.danang.motorescue.model.ApiModels.LiveProviderSlot;
 import com.danang.motorescue.service.ActorService.Actor;
 import com.danang.motorescue.web.ApiException;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -149,6 +153,126 @@ public class OperatorService {
                     alert, rs.getObject("base_latitude", Double.class), rs.getObject("base_longitude", Double.class),
                     rs.getBoolean("shop_in_area"), rs.getString("base_address"), rs.getInt("ready_providers"));
         });
+    }
+
+    public LiveDispatchSnapshot liveDispatch(Actor actor) {
+        requireAdmin(actor);
+        List<LiveProviderSlot> providers = jdbc.query("""
+                SELECT pm.user_id AS provider_id,
+                       pm.display_name AS provider_name,
+                       team.id AS team_id,
+                       team.name AS team_name,
+                       (public.api_provider_receiving_until(pm.user_id, statement_timestamp()) IS NOT NULL
+                         AND public.api_is_in_service_area(team.base_latitude, team.base_longitude)) AS is_online,
+                       CASE WHEN pm.departure_expires_at IS NOT NULL
+                         AND pm.departure_expires_at > statement_timestamp()
+                         THEN 'current' ELSE 'shop' END AS departure_mode,
+                       active_case.id AS active_request_id,
+                       active_case.status AS active_request_status,
+                       pending_offer.id AS pending_offer_id,
+                       pending_offer.request_id AS pending_offer_request_id,
+                       pending_offer.service_label AS pending_offer_service_label,
+                       pending_offer.pickup_area_label AS pending_offer_pickup_label,
+                       pending_offer.road_distance_m AS pending_offer_distance_m,
+                       pending_offer.eta_seconds AS pending_offer_eta_seconds,
+                       pending_offer.expires_at AS pending_offer_expires_at
+                FROM public.provider_members pm
+                JOIN public.rescue_teams team ON team.id = pm.team_id
+                LEFT JOIN LATERAL (
+                  SELECT rr.id, rr.status
+                  FROM public.rescue_requests rr
+                  WHERE rr.assigned_provider_id = pm.user_id
+                    AND rr.status NOT IN ('completed', 'cancelled')
+                  ORDER BY rr.requested_at DESC
+                  LIMIT 1
+                ) active_case ON TRUE
+                LEFT JOIN LATERAL (
+                  SELECT offer.id, offer.request_id, offer.road_distance_m, offer.eta_seconds, offer.expires_at,
+                         rr.pickup_area_label,
+                         CASE WHEN ? = 'en' THEN st.label_en ELSE st.label_vi END AS service_label
+                  FROM public.dispatch_offers offer
+                  JOIN public.rescue_requests rr ON rr.id = offer.request_id
+                  JOIN public.service_types st ON st.code = rr.service_code
+                  WHERE offer.provider_id = pm.user_id
+                    AND offer.status = 'pending'
+                    AND offer.expires_at > statement_timestamp()
+                  ORDER BY offer.offered_at DESC
+                  LIMIT 1
+                ) pending_offer ON TRUE
+                WHERE pm.status = 'active' AND team.status = 'verified'
+                ORDER BY
+                  CASE
+                    WHEN pending_offer.id IS NOT NULL THEN 0
+                    WHEN public.api_provider_receiving_until(pm.user_id, statement_timestamp()) IS NOT NULL
+                      AND active_case.id IS NULL THEN 1
+                    WHEN active_case.id IS NOT NULL THEN 2
+                    ELSE 3
+                  END,
+                  team.name, pm.display_name
+                """, (rs, rowNum) -> {
+            var expiresAt = rs.getTimestamp("pending_offer_expires_at");
+            return new LiveProviderSlot(
+                    rs.getObject("provider_id", UUID.class),
+                    rs.getString("provider_name"),
+                    rs.getObject("team_id", UUID.class),
+                    rs.getString("team_name"),
+                    rs.getBoolean("is_online"),
+                    rs.getString("departure_mode"),
+                    rs.getObject("active_request_id", UUID.class),
+                    rs.getString("active_request_status"),
+                    rs.getObject("pending_offer_id", UUID.class),
+                    rs.getObject("pending_offer_request_id", UUID.class),
+                    rs.getString("pending_offer_service_label"),
+                    rs.getString("pending_offer_pickup_label"),
+                    rs.getObject("pending_offer_distance_m", Integer.class),
+                    rs.getObject("pending_offer_eta_seconds", Integer.class),
+                    expiresAt == null ? null : expiresAt.toInstant());
+        }, actor.locale());
+
+        List<LiveOfferWave> recentOffers = jdbc.query("""
+                SELECT offer.id AS offer_id,
+                       offer.request_id,
+                       CASE WHEN ? = 'en' THEN st.label_en ELSE st.label_vi END AS service_label,
+                       rr.pickup_area_label,
+                       rr.status AS request_status,
+                       offer.provider_id,
+                       pm.display_name AS provider_name,
+                       team.name AS team_name,
+                       offer.status AS offer_status,
+                       offer.road_distance_m,
+                       offer.eta_seconds,
+                       offer.offered_at,
+                       offer.expires_at,
+                       offer.responded_at
+                FROM public.dispatch_offers offer
+                JOIN public.rescue_requests rr ON rr.id = offer.request_id
+                JOIN public.service_types st ON st.code = rr.service_code
+                JOIN public.provider_members pm ON pm.user_id = offer.provider_id
+                JOIN public.rescue_teams team ON team.id = offer.team_id
+                WHERE rr.status NOT IN ('completed', 'cancelled')
+                   OR offer.offered_at >= statement_timestamp() - INTERVAL '60 minutes'
+                ORDER BY offer.offered_at DESC, offer.id DESC
+                LIMIT 25
+                """, (rs, rowNum) -> {
+            var respondedAt = rs.getTimestamp("responded_at");
+            return new LiveOfferWave(
+                    rs.getObject("offer_id", UUID.class),
+                    rs.getObject("request_id", UUID.class),
+                    rs.getString("service_label"),
+                    rs.getString("pickup_area_label"),
+                    rs.getString("request_status"),
+                    rs.getObject("provider_id", UUID.class),
+                    rs.getString("provider_name"),
+                    rs.getString("team_name"),
+                    rs.getString("offer_status"),
+                    rs.getInt("road_distance_m"),
+                    rs.getInt("eta_seconds"),
+                    rs.getTimestamp("offered_at").toInstant(),
+                    rs.getTimestamp("expires_at").toInstant(),
+                    respondedAt == null ? null : respondedAt.toInstant());
+        }, actor.locale());
+
+        return new LiveDispatchSnapshot(Instant.now(), providers, recentOffers);
     }
 
     public AccountLookupResponse lookupAccount(Actor actor, String phone) {

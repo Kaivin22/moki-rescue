@@ -26,6 +26,7 @@ import com.danang.motorescue.model.ApiModels.ProviderDirectoryResponse;
 import com.danang.motorescue.model.ApiModels.ProviderDecisionRequest;
 import com.danang.motorescue.model.ApiModels.TeamLocationRequest;
 import com.danang.motorescue.model.ApiModels.AuditLogResponse;
+import com.danang.motorescue.model.ApiModels.LiveDispatchSnapshot;
 import com.danang.motorescue.service.ActorService;
 import com.danang.motorescue.service.ActorService.Actor;
 import com.danang.motorescue.service.OperatorService;
@@ -64,6 +65,11 @@ public class OperatorController {
     @GetMapping("/teams")
     List<TeamResponse> teams(@AuthenticationPrincipal Jwt jwt) {
         return operator.teams(admin(jwt));
+    }
+
+    @GetMapping("/dispatch-live")
+    LiveDispatchSnapshot liveDispatch(@AuthenticationPrincipal Jwt jwt) {
+        return operator.liveDispatch(admin(jwt));
     }
 
     @PostMapping("/account-lookup")

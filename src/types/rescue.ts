@@ -466,3 +466,44 @@ export interface PartnerShop {
   latitude: number;
   longitude: number;
 }
+
+export interface LiveProviderSlot {
+  providerId: string;
+  providerName: string;
+  teamId: string;
+  teamName: string;
+  online: boolean;
+  departureMode: 'shop' | 'current';
+  activeRequestId: string | null;
+  activeRequestStatus: RescueStatus | null;
+  pendingOfferId: string | null;
+  pendingOfferRequestId: string | null;
+  pendingOfferServiceLabel: string | null;
+  pendingOfferPickupLabel: string | null;
+  pendingOfferDistanceM: number | null;
+  pendingOfferEtaSeconds: number | null;
+  pendingOfferExpiresAt: string | null;
+}
+
+export interface LiveOfferWave {
+  offerId: string;
+  requestId: string;
+  serviceLabel: string;
+  pickupAreaLabel: string;
+  requestStatus: RescueStatus;
+  providerId: string;
+  providerName: string;
+  teamName: string;
+  offerStatus: 'pending' | 'accepted' | 'declined' | 'expired' | 'withdrawn';
+  roadDistanceM: number;
+  etaSeconds: number;
+  offeredAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+}
+
+export interface LiveDispatchSnapshot {
+  serverTime: string;
+  providers: LiveProviderSlot[];
+  recentOffers: LiveOfferWave[];
+}

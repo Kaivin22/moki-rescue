@@ -22,6 +22,7 @@ import type {
   AttentionFlag,
   ProviderMember,
   ProviderDirectoryEntry,
+  LiveDispatchSnapshot,
   AuditLogEntry,
   OperatorStatistics,
   CaseResolutionInput,
@@ -193,6 +194,7 @@ export const rescueApi = {
     }),
   teams: () => apiRequest<TeamSummary[]>('/api/operator/teams'),
   providerDirectory: () => apiRequest<ProviderDirectoryEntry[]>('/api/operator/providers'),
+  liveDispatch: () => apiRequest<LiveDispatchSnapshot>('/api/operator/dispatch-live'),
   reviewProvider: (providerId: string, decision: 'active' | 'rejected') =>
     apiRequest<void>(`/api/operator/providers/${providerId}/review`, {
       method: 'POST',
