@@ -182,7 +182,7 @@ function CustomerRequestForm() {
   const goBack = () => {
     setError(null);
     if (step > 0) setStep((step - 1) as Step);
-    else router.replace('/(tabs)');
+    else router.replace(Platform.OS === 'web' ? '/' : '/(tabs)');
   };
   const nextFromIssue = () => {
     if (!serviceCode) return setError(c.serviceRequired);

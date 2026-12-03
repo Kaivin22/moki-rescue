@@ -65,7 +65,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          href: web ? null : undefined,
+          tabBarItemStyle: web ? { display: 'none' } : undefined,
           ...(web && { tabBarStyle: { display: 'none' } }),
           title: web
             ? t('nav.home')
