@@ -54,8 +54,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>((props, ref) => {
   const current = useRef({ props, markers });
   const tileUrl = String(Constants.expoConfig?.extra?.mapTileUrl || DEFAULT_TILE_URL);
   const html = useMemo(
-    () => mapDocument(tileUrl, String(Constants.expoConfig?.extra?.mapTileAttribution || ''), english),
-    [english, tileUrl],
+    () =>
+      mapDocument(
+        tileUrl,
+        String(Constants.expoConfig?.extra?.mapTileAttribution || ''),
+        english,
+        !!props.scrollWheelZoom,
+      ),
+    [english, tileUrl, props.scrollWheelZoom],
   );
   const update = JSON.stringify({
     type: 'update',

@@ -11,6 +11,7 @@ import type {
   RequestDetails,
   RoadRoute,
   ServiceType,
+  TeamRepresentative,
   TeamSummary,
   AdminServiceType,
   AccountLookup,
@@ -249,6 +250,13 @@ export const rescueApi = {
     apiRequest<void>(`/api/operator/teams/${teamId}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status }),
+    }),
+  teamRepresentative: (teamId: string) =>
+    apiRequest<TeamRepresentative>(`/api/operator/teams/${teamId}/representative`),
+  transferRepresentative: (teamId: string, userId: string) =>
+    apiRequest<TeamRepresentative>(`/api/operator/teams/${teamId}/representative`, {
+      method: 'PUT',
+      body: JSON.stringify({ userId }),
     }),
   warnQualityAlert: (alertId: string, note: string) =>
     apiRequest<void>(`/api/operator/quality-alerts/${alertId}/warn`, {

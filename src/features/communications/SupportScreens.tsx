@@ -1,3 +1,5 @@
+import { DataTable } from '@/src/components/layout/DataTable';
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { Redirect, useRouter, useLocalSearchParams, type Href } from 'expo-router';
@@ -55,11 +57,13 @@ export function SupportListScreen() {
             : 'Phiếu hỗ trợ của tôi'
       }
       fallback={admin ? '/operator' : '/help'}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
     >
       <Text style={s.body}>
         {en
-          ? 'Discuss app/account issues here. Rescue complaints already have a linked conversation; do not submit the same issue twice. Not an emergency channel.'
-          : 'Trao đổi vấn đề ứng dụng/tài khoản tại đây. Khiếu nại trong ca đã có cuộc trao đổi tương ứng, không cần gửi trùng. Đây không phải kênh cấp cứu.'}
+          ? 'For app and account issues; this is not an emergency channel.'
+          : 'Hỗ trợ vấn đề ứng dụng và tài khoản; không phải kênh cấp cứu.'}
       </Text>
       {!admin && (
         <AppButton
@@ -79,15 +83,41 @@ export function SupportListScreen() {
         ))}
       </View>
       <QueryState query={query} empty={!items.length} />
-      {items.map((item) => (
-        <NavigationCard
-          key={item.id}
-          icon="chatbubbles-outline"
-          title={item.subject}
-          description={`${statusLabel(item.status, en)}${admin ? ` · ${item.ownerName}` : ''}\n${dateText(item.updatedAt, en)}`}
-          onPress={() => router.push(`/support/${item.id}` as Href)}
-        />
-      ))}
+      <DataTable
+        columns={[
+          { title: en ? 'Subject' : 'Chủ đề', flex: 2 },
+          { title: en ? 'Owner' : 'Người gửi' },
+          { title: en ? 'Status' : 'Trạng thái' },
+          { title: en ? 'Updated' : 'Cập nhật' },
+          { title: en ? 'Actions' : 'Thao tác' },
+        ]}
+        rows={items.map((item) => ({
+          key: item.id,
+          cells: [
+            item.subject,
+            item.ownerName,
+            statusLabel(item.status, en),
+            dateText(item.updatedAt, en),
+            <AppButton
+              key="cell-4"
+              title={en ? 'Open' : 'Mở'}
+              size="sm"
+              fullWidth={false}
+              variant="outline"
+              onPress={() => router.push(('/support/' + item.id) as Href)}
+            />,
+          ],
+          mobile: (
+            <NavigationCard
+              key={item.id}
+              icon="chatbubbles-outline"
+              title={item.subject}
+              description={`${statusLabel(item.status, en)}${admin ? ` · ${item.ownerName}` : ''}\n${dateText(item.updatedAt, en)}`}
+              onPress={() => router.push(`/support/${item.id}` as Href)}
+            />
+          ),
+        }))}
+      />
       <More query={query} />
     </CommunicationPage>
   );
@@ -111,7 +141,7 @@ export function NewSupportScreen() {
       router.replace(`/support/${ticket.id}` as Href);
     },
   });
-  if (admin) return <Redirect href={'/operator/support' as Href} />;
+  if (admin) return <Redirect href={'/support' as Href} />;
   return (
     <CommunicationPage
       title={en ? 'Create support ticket' : 'Tạo phiếu hỗ trợ'}
@@ -153,13 +183,24 @@ export function NewSupportScreen() {
 }
 
 export function IncidentConversationLink({ incidentId }: { incidentId: string }) {
+  const open = useMutation({
+    mutationFn: () => api.incident(incidentId),
+    onSuccess: (ticket) => router.push(`/support/${ticket.id}` as Href),
+  });
   const router = useRouter();
   const en = useI18n((state) => state.language === 'en');
   return (
     <AppButton
       title={en ? 'Discuss this complaint' : 'Trao đổi về khiếu nại này'}
       variant="outline"
-      onPress={() => router.push(`/support/incidents/${incidentId}` as Href)}
+      loading={open.isPending}
+      onPress={() =>
+        void open
+          .mutateAsync()
+          .catch((error) =>
+            appDialog.alert(en ? 'Could not open' : 'Không mở được trao đổi', errorText(error, en)),
+          )
+      }
     />
   );
 }
@@ -174,7 +215,11 @@ export function IncidentConversationScreen() {
   });
   if (query.data) return <Redirect href={`/support/${query.data.id}` as Href} />;
   return (
-    <CommunicationPage title={en ? 'Complaint conversation' : 'Trao đổi khiếu nại'}>
+    <CommunicationPage
+      title={en ? 'Complaint conversation' : 'Trao đổi khiếu nại'}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
+    >
       <QueryState query={query} />
     </CommunicationPage>
   );
@@ -246,7 +291,9 @@ function SupportDetail({ id }: { id: string }) {
   return (
     <CommunicationPage
       title={en ? 'Support conversation' : 'Trao đổi hỗ trợ'}
-      fallback={(admin ? '/operator/support' : '/support') as Href}
+      fallback={(admin ? '/support' : '/support') as Href}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
     >
       <QueryState query={query} />
       {ticket && (

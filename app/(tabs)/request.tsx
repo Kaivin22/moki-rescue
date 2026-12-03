@@ -1,17 +1,9 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
@@ -25,7 +17,8 @@ import { DispatchSupportEntry } from '@/src/features/support/DispatchSupport';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { useCreateRequest, useServiceTypes } from '@/src/features/rescue/hooks/useRescueQueries';
 import { useCurrentLocation } from '@/src/features/location/hooks/useCurrentLocation';
-import { useCopy } from '@/src/i18n';
+import { openLocationSettings } from '@/src/features/location/locationSettings';
+import { useCopy, useI18n } from '@/src/i18n';
 import { useAuthStore } from '@/src/stores/authStore';
 import {
   clearRequestSubmission,
@@ -61,7 +54,7 @@ const COPY = {
     progress: ['Sự cố', 'Vị trí'],
     issueTitle: 'Xe của bạn gặp vấn đề gì?',
     issueBody: 'Chọn sự cố của xe máy xăng để hệ thống tìm đội có năng lực phù hợp.',
-    scope: 'Hiện chỉ hỗ trợ xe máy xăng. Xe máy điện chưa nằm trong phạm vi phục vụ, kể cả vận chuyển.',
+    scope: 'Xe máy điện chưa nằm trong phạm vi phục vụ, kể cả vận chuyển. Chỉ nhận xe máy xăng.',
     loadServicesError: 'Không tải được danh mục dịch vụ.',
     retry: 'Thử lại',
     vehicle: 'Mô tả xe (không bắt buộc)',
@@ -151,6 +144,8 @@ export default function CreateRequestScreen() {
 }
 
 function CustomerRequestForm() {
+  const language = useI18n((state) => state.language);
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const params = useLocalSearchParams<{ service?: string }>();
   const services = useServiceTypes();
@@ -167,7 +162,7 @@ function CustomerRequestForm() {
   const [error, setError] = useState<string | null>(null);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [locationHeight, setLocationHeight] = useState(0);
-  const [locationExpanded, setLocationExpanded] = useState(true);
+  const [locationExpanded, setLocationExpanded] = useState(false);
   const c = useCopy(COPY);
   const selectedService = services.data?.find((service) => service.code === serviceCode);
   const needsDestination = Boolean(selectedService?.requiresDestination);
@@ -195,6 +190,7 @@ function CustomerRequestForm() {
     setStep(1);
   };
   const selectPickup = (latitude: number, longitude: number) => {
+    setLocationExpanded(true);
     const target = mapTarget === 'destination' && needsDestination ? destination : location;
     void target.selectCoordinate({ latitude, longitude, accuracy: null });
   };
@@ -216,7 +212,10 @@ function CustomerRequestForm() {
       latitude: location.coordinate.latitude,
       longitude: location.coordinate.longitude,
       pickupSource: location.coordinate.source,
-      pickupAccuracyM: location.coordinate.accuracy ?? undefined,
+      pickupAccuracyM:
+        location.coordinate.accuracy != null
+          ? Math.min(Math.max(0, Math.round(location.coordinate.accuracy)), 999)
+          : undefined,
       destinationAreaLabel: needsDestination ? destination.label.trim() : undefined,
       destinationNote: needsDestination ? destinationNote.trim() || undefined : undefined,
       destinationLatitude: needsDestination ? destination.coordinate?.latitude : undefined,
@@ -259,7 +258,10 @@ function CustomerRequestForm() {
         <ScreenHeader title={c.title} onBack={goBack} />
         <Progress step={step} labels={c.progress} />
         {step === 0 ? (
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={[styles.content, desktop && { maxWidth: PageWidths.narrow, padding: 32 }]}
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.title}>{c.issueTitle}</Text>
             <Text style={styles.subtitle}>{c.issueBody}</Text>
             <Text style={styles.subtitle}>{c.scope}</Text>
@@ -318,12 +320,13 @@ function CustomerRequestForm() {
 
         {step === 1 ? (
           <View
-            style={styles.locationLayout}
+            style={[styles.locationLayout, desktop && { flexDirection: 'row' }]}
             onLayout={(event) => setLocationHeight(event.nativeEvent.layout.height)}
           >
-            <View style={styles.mapArea}>
+            <View style={[styles.mapArea, desktop && { minWidth: 0 }]}>
               {location.coordinate || DEFAULT_MAP_CENTER ? (
                 <MapView
+                  scrollWheelZoom
                   style={StyleSheet.absoluteFill}
                   region={{
                     latitude:
@@ -448,17 +451,56 @@ function CustomerRequestForm() {
                       loading={location.status === 'loading'}
                       onPress={() => void location.requestLocation()}
                     />
-                    {location.status === 'denied' ? (
+                    {location.coordinate ? (
+                      <Text style={styles.coordinate}>
+                        {`${location.coordinate.latitude.toFixed(5)}, ${location.coordinate.longitude.toFixed(5)} · `}
+                        {location.coordinate.source === 'gps' && location.coordinate.accuracy != null
+                          ? `${c.gpsAccuracy} ±${Math.round(location.coordinate.accuracy)} m`
+                          : c.manualPin}
+                      </Text>
+                    ) : null}
+                    <Text style={styles.mapHint}>{c.mapHint}</Text>
+                    {location.coordinate?.source === 'gps' &&
+                    (Platform.OS === 'web' ||
+                      location.coordinate.accuracy == null ||
+                      location.coordinate.accuracy > 80) ? (
+                      <View style={styles.gpsWarningBanner} accessibilityRole="alert">
+                        <Ionicons name="warning-outline" size={16} color={Colors.warning} />
+                        <Text style={styles.gpsWarningText}>
+                          {Platform.OS === 'web'
+                            ? language === 'en'
+                              ? `Desktop browsers estimate location via Wi-Fi/IP${location.coordinate.accuracy != null ? ` (±${Math.round(location.coordinate.accuracy)}m)` : ''} and can be far off. Drag the pin or tap your exact street on the map before submitting.`
+                              : `Trình duyệt máy tính định vị bằng Wi-Fi/IP${location.coordinate.accuracy != null ? ` (±${Math.round(location.coordinate.accuracy)} m)` : ''} nên dễ lệch vị trí. Hãy kéo ghim hoặc chạm đúng vị trí trên bản đồ trước khi gửi.`
+                            : language === 'en'
+                              ? `Current GPS accuracy is ±${Math.round(location.coordinate.accuracy ?? 0)}m (common indoors). Drag the pin or tap the map to mark your exact spot.`
+                              : `Sai số GPS hiện tại là ±${Math.round(location.coordinate.accuracy ?? 0)} m (thường gặp trong nhà hoặc sóng yếu). Hãy kéo ghim hoặc chạm trực tiếp lên bản đồ để chọn đúng điểm đứng.`}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {location.status === 'denied' || location.status === 'error' ? (
                       <View style={styles.permissionError}>
-                        <Text style={styles.error}>{c.denied}</Text>
+                        <Text style={styles.error}>
+                          {Platform.OS === 'web'
+                            ? language === 'en'
+                              ? 'Location is unavailable or blocked. Allow location or select a point on the map.'
+                              : 'Chưa lấy được vị trí hoặc quyền đang bị chặn. Hãy cấp quyền hoặc chọn điểm trên bản đồ.'
+                            : location.status === 'denied'
+                              ? c.denied
+                              : c.locationError}
+                        </Text>
                         <AppButton
-                          title={c.openSettings}
+                          title={
+                            Platform.OS === 'web'
+                              ? language === 'en'
+                                ? 'How to allow location'
+                                : 'Hướng dẫn bật vị trí'
+                              : c.openSettings
+                          }
                           variant="outline"
-                          onPress={() => void Linking.openSettings()}
+                          onPress={() => void openLocationSettings(language === 'en')}
                         />
                       </View>
                     ) : null}
-                    {location.status === 'error' ? <Text style={styles.error}>{c.locationError}</Text> : null}
                   </>
                 ) : null}
                 {mapTarget === 'destination' && needsDestination ? (
@@ -599,30 +641,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  progressDotActive: { backgroundColor: Colors.accent, borderColor: Colors.accentDark },
+  progressDotActive: { backgroundColor: Colors.primaryDeep, borderColor: Colors.primaryDeep },
   progressNumber: { ...Typography.caption, color: Colors.textMuted },
-  progressNumberActive: { color: Colors.textOnAccent },
+  progressNumberActive: { color: Colors.white, fontFamily: Fonts.bodySemi },
   progressLabel: { ...Typography.caption, color: Colors.textMuted, textAlign: 'center' },
-  progressLabelActive: { color: Colors.textPrimary, fontFamily: Fonts.bodySemi },
+  progressLabelActive: { color: Colors.primaryDeep, fontFamily: Fonts.bodySemi },
   serviceList: { gap: Spacing.sm },
   service: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     padding: Spacing.md,
+    borderCurve: 'continuous',
     borderRadius: Radius.lg,
     backgroundColor: Colors.cardBg,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  selected: { borderColor: Colors.primary, backgroundColor: Colors.accentSoft },
+  selected: { borderWidth: 1.5, borderColor: Colors.primaryDeep, backgroundColor: Colors.primarySoft },
   serviceIcon: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.primarySoft,
   },
   serviceIconSelected: { backgroundColor: Colors.accent },
   serviceTitle: { ...Typography.bodyBold, color: Colors.textPrimary },
@@ -661,6 +705,17 @@ const styles = StyleSheet.create({
   },
   coordinate: { ...Typography.caption, color: Colors.success },
   mapHint: { ...Typography.caption, color: Colors.textSecondary },
+  gpsWarningBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+    padding: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.warningSoft,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+  },
+  gpsWarningText: { ...Typography.caption, color: Colors.textPrimary, flex: 1 },
   safety: {
     flexDirection: 'row',
     alignItems: 'flex-start',

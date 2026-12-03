@@ -1,3 +1,4 @@
+import { Disclosure } from '@/src/components/atoms/Disclosure';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -239,15 +240,17 @@ export function PartnerVerificationEditor({ teamId, onChanged, onError }: Props)
                 <Text style={styles.muted}>{description}</Text>
               </View>
             </Pressable>
-            <AppInput
-              label={`${c.note}: ${label}`}
-              value={check.note ?? ''}
-              onChangeText={(note) => updateCheck(check.code, { note })}
-              editable={!locked}
-              maxLength={300}
-              placeholder={c.notePlaceholder}
-              multiline
-            />
+            <Disclosure title={c.note} initiallyOpen={!!check.note}>
+              <AppInput
+                label={`${c.note}: ${label}`}
+                value={check.note ?? ''}
+                onChangeText={(note) => updateCheck(check.code, { note })}
+                editable={!locked}
+                maxLength={300}
+                placeholder={c.notePlaceholder}
+                multiline
+              />
+            </Disclosure>
           </View>
         );
       })}

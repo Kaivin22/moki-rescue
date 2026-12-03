@@ -8,7 +8,11 @@ import {
   validCoordinate,
   validTileUrl,
 } from '../src/features/maps/mapDocument';
-import { googleMapsNavigationUrl, navigationDestination } from '../src/features/rescue/services/navigation';
+import {
+  googleMapsNavigationUrl,
+  googleMapsUniversalUrl,
+  navigationDestination,
+} from '../src/features/rescue/services/navigation';
 
 describe('OpenStreetMap document', () => {
   it('bundles verified Leaflet assets without runtime CDN requests', () => {
@@ -85,6 +89,14 @@ describe('External Google Maps navigation', () => {
     expect(url.searchParams.get('dir_action')).toBe('navigate');
     expect(url.searchParams.has('origin')).toBe(false);
     expect(url.searchParams.has('key')).toBe(false);
+  });
+  it('includes provider origin in universal Google Maps URL when valid', () => {
+    const url = new URL(
+      googleMapsUniversalUrl(navigationDestination(request), { latitude: 16.0611, longitude: 108.2122 }),
+    );
+    expect(url.searchParams.get('origin')).toBe('16.061100,108.212200');
+    expect(url.searchParams.get('destination')).toBe('16.050000,108.200000');
+    expect(url.searchParams.get('travelmode')).toBe('driving');
   });
   it.each([
     { latitude: NaN, longitude: 108 },

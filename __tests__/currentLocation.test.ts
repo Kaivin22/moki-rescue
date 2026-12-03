@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 import { useCurrentLocation } from '../src/features/location/hooks/useCurrentLocation';
 
 // Small hook harness: exercise asynchronous selection ordering without a native GPS.
@@ -30,6 +31,7 @@ jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted' },
   Accuracy: { High: 4 },
 }));
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 
 function render() {
   mockCursor = 0;
@@ -51,6 +53,31 @@ const second = { latitude: 16.07, longitude: 108.22, accuracy: null };
 beforeEach(() => {
   mockSlots.length = 0;
   jest.resetAllMocks();
+  jest.replaceProperty(Platform, 'OS', 'ios');
+});
+
+it('web pin selection does not call the unsupported native reverse geocoder', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  await render().selectCoordinate(first);
+  expect(render().coordinate).toMatchObject({ ...first, source: 'manual' });
+  expect(render().status).toBe('granted');
+  expect(Location.reverseGeocodeAsync).not.toHaveBeenCalled();
+});
+
+it('web without geolocation returns an error while still allowing manual pin selection', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
+  try {
+    expect(await render().requestLocation()).toBeNull();
+    expect(render().status).toBe('error');
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    await render().selectCoordinate(second);
+    expect(render().coordinate).toMatchObject(second);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor);
+    else Reflect.deleteProperty(globalThis, 'navigator');
+  }
 });
 
 it('an older geocoder response cannot replace the latest pin label', async () => {
@@ -82,6 +109,43 @@ it.each([false, true])(
     expect(render().label).toBe('Customer entrance');
   },
 );
+
+it('web requests a fresh high-accuracy geolocation fix with maximumAge 0', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  const getCurrentPosition = jest.fn((success: PositionCallback) => {
+    success({
+      coords: {
+        latitude: 16.0544,
+        longitude: 108.2022,
+        accuracy: 35,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+        toJSON: () => ({}),
+      },
+      timestamp: Date.now(),
+      toJSON: () => ({}),
+    });
+  });
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { geolocation: { getCurrentPosition } },
+  });
+  try {
+    const selected = await render().requestLocation();
+    expect(selected).toMatchObject({ latitude: 16.0544, longitude: 108.2022, accuracy: 35, source: 'gps' });
+    expect(getCurrentPosition).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.any(Function),
+      expect.objectContaining({ enableHighAccuracy: true, maximumAge: 0 }),
+    );
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor);
+    else Reflect.deleteProperty(globalThis, 'navigator');
+  }
+});
 
 it('a late GPS fix cannot move a pin selected manually while GPS was pending', async () => {
   const gps = deferred<Location.LocationObject>();

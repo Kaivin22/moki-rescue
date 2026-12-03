@@ -27,7 +27,14 @@ export function CancellationSummary({ request, role }: { request: RequestDetails
       {!reasonLabel && request.cancellationStage === 'operational' ? (
         <Text style={styles.infoValue}>{c.operationalCancellation}</Text>
       ) : null}
-      {request.cancellationReason ? <Text style={styles.infoLabel}>{request.cancellationReason}</Text> : null}
+      {request.cancellationReason?.trim() ? (
+        <View style={{ gap: 4 }}>
+          <Text style={styles.infoLabel}>{c.reason}</Text>
+          <Text selectable style={styles.infoValue}>
+            {request.cancellationReason}
+          </Text>
+        </View>
+      ) : null}
       {request.lateCancellation ? (
         <Text style={styles.lateCancellationText}>{c.lateCancellationRecorded}</Text>
       ) : null}

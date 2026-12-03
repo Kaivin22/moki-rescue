@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '@/src/constants/colors';
-import { Typography } from '@/src/constants/spacing';
+import { Radius, Shadow, Typography } from '@/src/constants/spacing';
 import { useI18n } from '@/src/i18n';
 import type { RequestDetails } from '@/src/types/rescue';
 import type { ProfileRole } from '@/src/types/profile';
-import { statusLabel, statusColor } from '@/src/features/rescue/status';
+import { statusLabel, statusColor, statusSoftColor } from '@/src/features/rescue/status';
 import { journeyProgress, recentJourneyEvents } from '@/src/features/rescue/services/rescueJourney';
 
 export function RescueJourney({ request, role }: { request: RequestDetails; role: ProfileRole }) {
@@ -24,14 +24,16 @@ export function RescueJourney({ request, role }: { request: RequestDetails; role
         : 'Chuẩn bị khởi hành'
       : statusLabel(request.status, en ? 'en' : 'vi');
   return (
-    <View style={journeyStyles.card}>
+    <View style={[journeyStyles.card, Shadow.elevated]}>
       <View style={journeyStyles.metaRow}>
-        <Text selectable style={journeyStyles.meta}>
-          {en ? 'Case' : 'Ca'} #{request.id.slice(0, 8).toUpperCase()}
-        </Text>
-        <View style={journeyStyles.badge}>
+        <View style={journeyStyles.caseChip}>
+          <Text selectable style={journeyStyles.caseChipText}>
+            {en ? 'Case' : 'Ca'} #{request.id.slice(0, 8).toUpperCase()}
+          </Text>
+        </View>
+        <View style={[journeyStyles.badge, { backgroundColor: statusSoftColor(request.status) }]}>
           <View style={[journeyStyles.smallDot, { backgroundColor: statusColor(request.status) }]} />
-          <Text style={[journeyStyles.meta, { color: statusColor(request.status) }]}>
+          <Text style={[journeyStyles.badgeText, { color: statusColor(request.status) }]}>
             {complete
               ? en
                 ? 'Finished'
@@ -67,7 +69,7 @@ export function RescueJourney({ request, role }: { request: RequestDetails; role
                       journeyStyles.connector,
                       {
                         left: 0,
-                        backgroundColor: i <= phase && !stopped ? Colors.progressComplete : Colors.border,
+                        backgroundColor: i <= phase && !stopped ? Colors.success : Colors.border,
                       },
                     ]}
                   />
@@ -78,7 +80,7 @@ export function RescueJourney({ request, role }: { request: RequestDetails; role
                       journeyStyles.connector,
                       {
                         right: 0,
-                        backgroundColor: i < phase && !stopped ? Colors.progressComplete : Colors.border,
+                        backgroundColor: i < phase && !stopped ? Colors.success : Colors.border,
                       },
                     ]}
                   />
@@ -110,7 +112,10 @@ export function RescueJourney({ request, role }: { request: RequestDetails; role
         <View style={journeyStyles.metrics}>
           {request.etaMinutes != null && request.routingStatus === 'road' && !stopped && !complete && (
             <View style={journeyStyles.metric}>
-              <Text style={journeyStyles.meta}>{en ? 'Arrival time' : 'Thời gian đến'}</Text>
+              <View style={journeyStyles.metricHeader}>
+                <Ionicons name="time-outline" size={15} color={Colors.primary} />
+                <Text style={journeyStyles.meta}>{en ? 'Arrival time' : 'Thời gian đến'}</Text>
+              </View>
               <Text style={journeyStyles.metricValue}>
                 {en ? 'About' : 'Khoảng'} {request.etaMinutes} {en ? 'min' : 'phút'}
               </Text>
@@ -118,15 +123,18 @@ export function RescueJourney({ request, role }: { request: RequestDetails; role
           )}
           {price != null && (
             <View style={journeyStyles.metric}>
-              <Text style={journeyStyles.meta}>
-                {request.currentQuote?.status === 'approved'
-                  ? en
-                    ? 'Approved price'
-                    : 'Giá đã duyệt'
-                  : en
-                    ? 'Base price'
-                    : 'Giá cơ bản'}
-              </Text>
+              <View style={journeyStyles.metricHeader}>
+                <Ionicons name="pricetag-outline" size={15} color={Colors.teal} />
+                <Text style={journeyStyles.meta}>
+                  {request.currentQuote?.status === 'approved'
+                    ? en
+                      ? 'Approved price'
+                      : 'Giá đã duyệt'
+                    : en
+                      ? 'Base price'
+                      : 'Giá cơ bản'}
+                </Text>
+              </View>
               <Text style={journeyStyles.metricValue}>{price.toLocaleString(en ? 'en-US' : 'vi-VN')} đ</Text>
             </View>
           )}
@@ -190,7 +198,15 @@ export function JourneyTimeline({ request, onOpen }: { request: RequestDetails; 
   );
 }
 export const journeyStyles = StyleSheet.create({
-  card: { backgroundColor: Colors.cardBg, borderRadius: 24, borderCurve: 'continuous', padding: 20, gap: 12 },
+  card: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 20,
+    gap: 12,
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -198,27 +214,42 @@ export const journeyStyles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
+  caseChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceMuted,
+  },
+  caseChipText: { ...Typography.label, color: Colors.textSecondary },
   meta: { ...Typography.caption, color: Colors.textMuted },
-  badge: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  smallDot: { width: 6, height: 6, borderRadius: 3 },
+  badge: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  badgeText: { ...Typography.label },
+  smallDot: { width: 7, height: 7, borderRadius: Radius.full },
   title: { ...Typography.h2, color: Colors.textPrimary },
   body: { ...Typography.body, color: Colors.textSecondary },
   steps: { flexDirection: 'row', marginTop: 12, marginHorizontal: -8 },
   step: { flex: 1, minWidth: 0, gap: 8 },
-  rail: { height: 32, alignItems: 'center', justifyContent: 'center' },
-  connector: { position: 'absolute', height: 2, width: '50%', top: 15 },
+  rail: { height: 34, alignItems: 'center', justifyContent: 'center' },
+  connector: { position: 'absolute', height: 2.5, width: '50%', top: 16 },
   circle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.surface,
     borderWidth: 3,
     borderColor: Colors.cardBg,
   },
-  done: { backgroundColor: Colors.progressComplete },
-  current: { backgroundColor: Colors.primary },
+  done: { backgroundColor: Colors.success },
+  current: { backgroundColor: Colors.primaryDeep },
   stopped: { backgroundColor: Colors.error },
   stepText: {
     ...Typography.label,
@@ -230,15 +261,25 @@ export const journeyStyles = StyleSheet.create({
   stepEmphasis: { color: Colors.textPrimary },
   metrics: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     flexWrap: 'wrap',
-    paddingTop: 16,
-    marginTop: 8,
+    paddingTop: 12,
+    marginTop: 6,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
-  metric: { flex: 1, minWidth: 120, gap: 4 },
-  metricValue: { ...Typography.bodyBold, color: Colors.textPrimary },
+  metric: {
+    flex: 1,
+    minWidth: 132,
+    gap: 4,
+    padding: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  metricHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metricValue: { ...Typography.h3, color: Colors.primaryDeep, fontVariant: ['tabular-nums'] },
   section: { ...Typography.h3, color: Colors.textPrimary },
   more: { minHeight: 44, justifyContent: 'center' },
   moreText: { ...Typography.caption, color: Colors.primary },
@@ -248,7 +289,7 @@ export const journeyStyles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: Colors.progressComplete,
+    backgroundColor: Colors.success,
     marginTop: 4,
   },
   eventLine: { width: 2, flex: 1, minHeight: 24, backgroundColor: Colors.divider, marginTop: 6 },

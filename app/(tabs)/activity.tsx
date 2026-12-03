@@ -1,13 +1,15 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '@/src/constants/colors';
-import { Radius, Spacing, Typography } from '@/src/constants/spacing';
+import { Radius, Shadow, Spacing, Typography } from '@/src/constants/spacing';
 import { RequestSummaryCard } from '@/src/features/rescue/components/RequestSummaryCard';
 import { useRequestHistory, useRequests } from '@/src/features/rescue/hooks/useRescueQueries';
 import { AppButton } from '@/src/components/atoms/AppButton';
-import { ConfirmAction } from '@/src/components/atoms/ConfirmAction';
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiRequest, ApiClientError } from '@/src/features/rescue/api/client';
 import { useCopy, useI18n } from '@/src/i18n';
@@ -37,6 +39,7 @@ const COPY = {
 } as const;
 
 export default function ActivityScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const client = useQueryClient();
   const removeHistory = async (id?: string) => {
@@ -86,11 +89,49 @@ export default function ActivityScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{title}</Text>
+      <View
+        style={[
+          styles.header,
+          desktop && { width: '100%', maxWidth: PageWidths.wide, alignSelf: 'center', paddingHorizontal: 32 },
+        ]}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={[styles.title, { flex: 1 }]}>{title}</Text>
+          {history && role !== 'admin' && (
+            <AppButton
+              fullWidth={false}
+              title={english ? 'History actions' : 'Thao tác'}
+              variant="outline"
+              onPress={() =>
+                appDialog.alert(
+                  english ? 'Clear history?' : 'Xóa tất cả lịch sử?',
+                  english ? 'Closed cases remain available to support.' : 'Hồ sơ ca vẫn được lưu để hỗ trợ.',
+                  [
+                    { text: english ? 'Cancel' : 'Hủy', style: 'cancel' },
+                    {
+                      text: english ? 'Delete all' : 'Xóa tất cả',
+                      style: 'destructive',
+                      onPress: () => removeHistory(),
+                    },
+                  ],
+                )
+              }
+            />
+          )}
+        </View>
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
-      <View style={styles.switcher}>
+      <View
+        style={[
+          styles.switcher,
+          desktop && {
+            width: '100%',
+            maxWidth: PageWidths.wide - 64,
+            alignSelf: 'center',
+            marginHorizontal: 0,
+          },
+        ]}
+      >
         <Pressable
           onPress={() => setHistory(false)}
           accessibilityRole="tab"
@@ -111,7 +152,11 @@ export default function ActivityScreen() {
         </Pressable>
       </View>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: 86 + insets.bottom }]}
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.wide, alignSelf: 'center', padding: 32 },
+          { paddingBottom: desktop ? 32 : 86 + insets.bottom },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -125,35 +170,46 @@ export default function ActivityScreen() {
             {error instanceof ApiClientError ? error.message : c.error}
           </Text>
         ) : null}
-        {history && role !== 'admin' && (
-          <ConfirmAction
-            title={english ? 'Delete all history' : 'Xóa tất cả lịch sử'}
-            message={
-              english
-                ? 'Remove all closed cases from your history? Case records are retained for support.'
-                : 'Ẩn tất cả ca đã kết thúc khỏi lịch sử của bạn? Hồ sơ ca vẫn được giữ để hỗ trợ và đối soát.'
-            }
-            onConfirm={() => removeHistory()}
-          />
-        )}
-        {data.map((request) => (
-          <View key={request.id}>
-            <RequestSummaryCard request={request} onPress={() => router.push(`/rescue/${request.id}`)} />
-            {history && role !== 'admin' && (
-              <ConfirmAction
-                title={english ? 'Delete from history' : 'Xóa khỏi lịch sử'}
-                message={
-                  english
-                    ? 'Remove this case from your history only?'
-                    : 'Ẩn ca này khỏi lịch sử của riêng bạn?'
+        {history && role !== 'admin' && null}
+        <View style={{ flexDirection: desktop ? 'row' : 'column', flexWrap: 'wrap', gap: 16 }}>
+          {data.map((request) => (
+            <View
+              key={request.id}
+              style={desktop ? { width: '48%', flexGrow: 1, minWidth: 280 } : { width: '100%' }}
+            >
+              <RequestSummaryCard
+                request={request}
+                onPress={() => router.push(`/rescue/${request.id}`)}
+                onMore={
+                  history && role !== 'admin'
+                    ? () =>
+                        appDialog.alert(
+                          english ? 'Remove from history?' : 'Xóa khỏi lịch sử?',
+                          english ? 'Only your history view changes.' : 'Chỉ ẩn ca khỏi lịch sử của bạn.',
+                          [
+                            { text: english ? 'Cancel' : 'Hủy', style: 'cancel' },
+                            {
+                              text: english ? 'Delete' : 'Xóa',
+                              style: 'destructive',
+                              onPress: () => removeHistory(request.id),
+                            },
+                          ],
+                        )
+                    : undefined
                 }
-                onConfirm={() => removeHistory(request.id)}
               />
-            )}
-          </View>
-        ))}
+            </View>
+          ))}
+        </View>
         {!isLoading && !isError && data.length === 0 ? (
-          <View style={styles.empty}>
+          <View style={[styles.empty, Shadow.card]}>
+            <View style={styles.emptyIcon}>
+              <Ionicons
+                name={history ? 'checkmark-done-outline' : 'time-outline'}
+                size={28}
+                color={Colors.primary}
+              />
+            </View>
             <Text style={styles.emptyText}>{history ? c.noClosed : c.noOpen}</Text>
           </View>
         ) : null}
@@ -179,26 +235,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: Spacing.lg,
     padding: 4,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
   },
   switchItem: {
     flex: 1,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
   },
-  switchActive: { backgroundColor: Colors.cardBg },
+  switchActive: {
+    backgroundColor: Colors.cardBg,
+    ...Shadow.card,
+  },
   switchText: { ...Typography.bodyBold, color: Colors.textMuted },
-  switchTextActive: { color: Colors.primary },
+  switchTextActive: { color: Colors.primaryDeep },
   content: { padding: Spacing.lg, gap: Spacing.md },
   error: { ...Typography.body, color: Colors.error },
   empty: {
     padding: Spacing.xl,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
+    gap: Spacing.sm,
   },
-  emptyText: { ...Typography.body, color: Colors.textMuted },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: { ...Typography.body, color: Colors.textSecondary, textAlign: 'center' },
 });

@@ -1,5 +1,5 @@
+import { useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Constants from 'expo-constants';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -8,11 +8,7 @@ import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
 import { useReduceMotion } from '@/src/hooks/useReduceMotion';
 import { useCopy } from '@/src/i18n';
-
-const configuredNumber = String(Constants.expoConfig?.extra?.supportHotline ?? '').trim();
-const phone =
-  /^\+?[0-9]{6,15}$/.test(configuredNumber) && configuredNumber !== '19000000' ? configuredNumber : '';
-const hours = String(Constants.expoConfig?.extra?.supportHours ?? '').trim();
+import { useSupportContact } from './supportContact';
 
 const COPY = {
   vi: {
@@ -58,7 +54,13 @@ const COPY = {
 type SupportMode = 'general' | 'connection';
 const OpenDispatchSupport = createContext<((mode: SupportMode) => void) | null>(null);
 
+export function useOpenDispatchSupport() {
+  return useContext(OpenDispatchSupport);
+}
+
 export function DispatchSupportProvider({ children }: { children: ReactNode }) {
+  useSupportContact();
+  const { desktop } = useResponsiveLayout();
   const [mode, setMode] = useState<SupportMode | null>(null);
   const reduceMotion = useReduceMotion();
   const close = () => setMode(null);
@@ -68,14 +70,37 @@ export function DispatchSupportProvider({ children }: { children: ReactNode }) {
       {children}
       <Modal
         visible={mode !== null}
-        presentationStyle="fullScreen"
+        transparent={desktop}
+        presentationStyle={desktop ? 'overFullScreen' : 'fullScreen'}
         animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={close}
       >
         {mode ? (
-          <SafeAreaProvider>
-            <DispatchSupportView mode={mode} onClose={close} />
-          </SafeAreaProvider>
+          <View
+            style={
+              desktop
+                ? {
+                    flex: 1,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    padding: 24,
+                    backgroundColor: Colors.overlay,
+                  }
+                : { flex: 1 }
+            }
+          >
+            <View
+              style={
+                desktop
+                  ? { width: '100%', maxWidth: 520, height: '85%', borderRadius: 24, overflow: 'hidden' }
+                  : { flex: 1 }
+              }
+            >
+              <SafeAreaProvider>
+                <DispatchSupportView mode={mode} onClose={close} />
+              </SafeAreaProvider>
+            </View>
+          </View>
         ) : null}
       </Modal>
     </OpenDispatchSupport.Provider>
@@ -102,6 +127,9 @@ export function DispatchSupportEntry({
 
 function DispatchSupportView({ mode, onClose }: { mode: SupportMode; onClose: () => void }) {
   const c = useCopy(COPY);
+  const contact = useSupportContact();
+  const phone = contact.data?.phone ?? '';
+  const hours = contact.data?.hours ?? '';
   const [callFailed, setCallFailed] = useState(false);
   const call = async () => {
     setCallFailed(false);

@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -27,6 +28,7 @@ export function RescueMapSection({
   insetTop,
   embedded = false,
 }: Props) {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const c = useRescueDetailsCopy();
   const tracking = useProviderTracking(request.id, request.status === 'en_route');
@@ -35,7 +37,12 @@ export function RescueMapSection({
     <View
       style={
         embedded
-          ? { height: 220, borderRadius: 20, overflow: 'hidden', backgroundColor: Colors.surface }
+          ? {
+              height: desktop ? 480 : 220,
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: Colors.surface,
+            }
           : styles.mapWrap
       }
     >

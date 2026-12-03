@@ -1,6 +1,8 @@
+import { RefreshAction } from '@/src/components/atoms/RefreshAction';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, AppState, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
 import { AppButton } from '@/src/components/atoms/AppButton';
@@ -29,22 +31,36 @@ export function CommunicationPage({
   title,
   children,
   fallback = '/(tabs)/profile',
+  onRefresh,
+  refreshing = false,
 }: {
   title: string;
   children: React.ReactNode;
   fallback?: Href;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   return (
     <SafeAreaView style={s.safe} edges={['bottom']}>
       <ScreenHeader
         title={title}
+        rightAction={
+          desktop && onRefresh ? <RefreshAction onPress={onRefresh} busy={refreshing} /> : undefined
+        }
         onBack={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
       />
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={[
+          s.content,
+          desktop && { maxWidth: PageWidths.standard, width: '100%', alignSelf: 'center', padding: 32 },
+        ]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        refreshControl={
+          onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined
+        }
       >
         {children}
       </ScrollView>
@@ -76,14 +92,16 @@ export function QueryState({
       {!query.isError && !query.isLoading && empty && (
         <Text style={s.body}>{en ? 'No items yet.' : 'Chưa có nội dung.'}</Text>
       )}
-      <AppButton
-        title={en ? 'Refresh' : 'Tải lại'}
-        variant="ghost"
-        loading={query.isFetching}
-        onPress={() => {
-          void query.refetch();
-        }}
-      />
+      {query.isError && (
+        <AppButton
+          title={en ? 'Retry' : 'Thử lại'}
+          variant="ghost"
+          loading={query.isFetching}
+          onPress={() => {
+            void query.refetch();
+          }}
+        />
+      )}
     </>
   );
 }

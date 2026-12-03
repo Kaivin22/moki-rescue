@@ -9,8 +9,8 @@ const STATUS_LABELS_BY_LANGUAGE: Record<Language, Record<RescueStatus, string>> 
     assigned: 'Đã có cứu hộ viên',
     en_route: 'Cứu hộ viên đang đến',
     awaiting_arrival_confirmation: 'Chờ khách xác nhận đã đến',
-    arrived: 'Đã xác nhận có mặt',
-    diagnosing: 'Đang kiểm tra xe',
+    arrived: 'Đã gặp khách',
+    diagnosing: 'Đã gặp khách · Đang cứu hộ',
     awaiting_quote: 'Chờ khách duyệt báo giá',
     quote_approved: 'Đã duyệt, chờ bắt đầu công việc',
     repairing: 'Đang sửa xe',
@@ -27,8 +27,8 @@ const STATUS_LABELS_BY_LANGUAGE: Record<Language, Record<RescueStatus, string>> 
     assigned: 'Rescue provider assigned',
     en_route: 'Rescue provider is on the way',
     awaiting_arrival_confirmation: 'Waiting for customer arrival confirmation',
-    arrived: 'Arrival confirmed',
-    diagnosing: 'Inspecting the motorcycle',
+    arrived: 'Met customer',
+    diagnosing: 'Met customer · Assisting',
     awaiting_quote: 'Waiting for customer quote approval',
     quote_approved: 'Approved, waiting for work to start',
     repairing: 'Repair in progress',
@@ -54,6 +54,13 @@ export function statusColor(status: RescueStatus) {
   if (status === 'needs_dispatch') return Colors.warning;
   if (status.startsWith('awaiting_')) return Colors.warning;
   return Colors.info;
+}
+
+export function statusSoftColor(status: RescueStatus) {
+  if (status === 'completed') return Colors.successSoft;
+  if (status === 'cancelled' || status === 'no_provider') return Colors.errorSoft;
+  if (status === 'needs_dispatch' || status.startsWith('awaiting_')) return Colors.amberSoft;
+  return Colors.primarySoft;
 }
 
 export function isLiveStatus(status: RescueStatus) {

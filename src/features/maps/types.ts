@@ -20,6 +20,7 @@ export interface MapEvent {
 }
 export interface MapMarkerProps {
   coordinate: MapCoordinate;
+  kind?: 'location' | 'shop';
   title?: string;
   description?: string;
   pinColor?: string;
@@ -48,6 +49,7 @@ export interface MapViewProps {
   toolbarEnabled?: boolean;
   showsMyLocationButton?: boolean;
   loadingEnabled?: boolean;
+  scrollWheelZoom?: boolean;
 }
 export interface MapSurfaceHandle {
   send: (message: string) => void;

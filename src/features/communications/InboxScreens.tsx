@@ -95,7 +95,11 @@ export function InboxScreen() {
     await client.invalidateQueries({ queryKey: ['communication', userId] });
   };
   return (
-    <CommunicationPage title={en ? 'Notifications' : 'Thông báo'}>
+    <CommunicationPage
+      title={en ? 'Notifications' : 'Thông báo'}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
+    >
       <Text style={s.body}>
         {en
           ? 'Updates are saved here even without device push. Requires an internet connection.'
@@ -188,6 +192,8 @@ function NotificationDetail({ id }: { id: string }) {
     <CommunicationPage
       title={en ? 'Notification details' : 'Chi tiết thông báo'}
       fallback={'/notifications' as Href}
+      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching}
     >
       <QueryState query={query} />
       {mark.isError && (

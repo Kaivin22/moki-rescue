@@ -26,7 +26,12 @@ describe('gasoline-only intake with legacy history preserved', () => {
   });
 
   it('retires capabilities without deleting or relabeling old cases', () => {
-    const migration = read('backend/src/main/resources/db/migration/V13__gasoline_rescue_scope.sql');
+    const v3 = read(
+      'backend/src/main/resources/db/migration/V3__communications_working_hours_and_partners.sql',
+    );
+    const start = v3.indexOf('-- Section: V13__gasoline_rescue_scope.sql');
+    const end = v3.indexOf('-- Section: V14__shop_working_hours.sql');
+    const migration = v3.slice(start, end);
     expect(migration).toContain(
       "UPDATE public.service_types SET is_active = FALSE WHERE code = 'electric_battery'",
     );

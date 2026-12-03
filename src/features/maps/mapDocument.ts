@@ -43,7 +43,12 @@ export function validTileUrl(value: string): boolean {
   }
 }
 
-export function mapDocument(tileUrl: string, attribution: string, english: boolean): string {
+export function mapDocument(
+  tileUrl: string,
+  attribution: string,
+  english: boolean,
+  scrollWheelZoom = false,
+): string {
   if (!validTileUrl(tileUrl)) throw new Error('Invalid HTTPS map tile URL');
   const { origin: tileOrigin, hostname } = new URL(tileUrl);
   const isCarto = hostname === 'basemaps.cartocdn.com' || hostname.endsWith('.basemaps.cartocdn.com');
@@ -54,6 +59,8 @@ export function mapDocument(tileUrl: string, attribution: string, english: boole
 <style>${leaflet.css}</style>
 <style>html,body,#map{width:100%;height:100%;margin:0;background:${Colors.background};font-family:sans-serif}
 .pin{width:22px;height:22px;border:3px solid ${Colors.white};border-radius:50%;box-shadow:0 1px 5px ${Colors.overlay};box-sizing:border-box}
+.shop-pin{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.shop-pin svg{width:22px;height:22px;fill:none;stroke:${Colors.white};stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .leaflet-control-attribution{font-size:11px;max-width:85vw}.leaflet-popup-content{white-space:pre-line}</style>
 </head><body><div id="map" role="application" aria-label="OpenStreetMap"></div>
 <script>
@@ -65,7 +72,7 @@ window.addEventListener('error',function(){fail('runtime');});
 <script>${leaflet.js.replace(/<\/script/gi, '<\\/script')}</script>
 <script>
 if(window.L){
-var map=L.map('map',{zoomControl:false,attributionControl:true});
+var map=L.map('map',{zoomControl:false,attributionControl:true,scrollWheelZoom:${scrollWheelZoom ? 'true' : 'false'}});
 L.control.zoom({position:'topright',zoomInTitle:${scriptJson(english ? 'Zoom in' : 'Phóng to')},zoomOutTitle:${scriptJson(english ? 'Zoom out' : 'Thu nhỏ')}}).addTo(map);
 var attribution=document.createElement('span');attribution.textContent=${scriptJson(attribution)};
 var osmLink=document.createElement('a');osmLink.href=${scriptJson(OSM_COPYRIGHT_URL)};osmLink.textContent='© OpenStreetMap contributors';
@@ -124,8 +131,11 @@ map.getContainer().querySelector('.leaflet-bottom.leaflet-right').style.bottom=p
 var region=message.region;if(region&&JSON.stringify(region)!==lastRegion){lastRegion=JSON.stringify(region);
 fit([{latitude:region.latitude-region.latitudeDelta/2,longitude:region.longitude-region.longitudeDelta/2},{latitude:region.latitude+region.latitudeDelta/2,longitude:region.longitude+region.longitudeDelta/2}],padding);}
 var layerKey=JSON.stringify([message.markers,message.lines]);if(layerKey===lastLayers)return;lastLayers=layerKey;layers.clearLayers();
-(message.markers||[]).forEach(function(marker,index){var pin=document.createElement('div');pin.className='pin';pin.style.backgroundColor=marker.pinColor||${scriptJson(Colors.primary)};
-var m=L.marker(point(marker.coordinate),{draggable:!!marker.draggable,title:marker.title||'',icon:L.divIcon({className:'',html:pin,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(layers);
+(message.markers||[]).forEach(function(marker,index){var shop=marker.kind==='shop',size=shop?34:22;
+var pin=document.createElement('div');pin.className=shop?'pin shop-pin':'pin';pin.style.backgroundColor=marker.pinColor||${scriptJson(Colors.primary)};
+if(shop){var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M4 10v10h16V10M3 10l2-6h14l2 6H3M9 20v-6h6v6M7 4v6M12 4v6M17 4v6');svg.appendChild(path);pin.appendChild(svg);}
+var m=L.marker(point(marker.coordinate),{draggable:!!marker.draggable,title:marker.title||'',icon:L.divIcon({className:'',html:pin,iconSize:[size,size],iconAnchor:[size/2,size/2]})}).addTo(layers);
 if(marker.title||marker.description){var content=document.createElement('div');content.textContent=[marker.title,marker.description].filter(Boolean).join('\\n');m.bindPopup(content);}
 m.on('dragend',function(){var p=m.getLatLng();send({type:'drag',index:index,coordinate:{latitude:p.lat,longitude:p.lng}});});});
 (message.lines||[]).forEach(function(line){if(line.coordinates.length>=2)L.polyline(line.coordinates.map(point),{color:line.strokeColor||${scriptJson(Colors.primary)},weight:line.strokeWidth||5}).addTo(layers);});};

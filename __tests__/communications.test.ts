@@ -3,11 +3,32 @@ import { communicationApi as api, nextCursor } from '@/src/features/communicatio
 import { apiRequest } from '@/src/features/rescue/api/client';
 import { customerCaseNotice, isCaseNoticeCandidate } from '@/src/features/rescue/services/customerCaseNotice';
 import type { InboxItem } from '@/src/features/communications/api';
+import { sectionForPath, functionNoticesApi } from '@/src/features/communications/functionNotices';
 
 jest.mock('@/src/features/rescue/api/client', () => ({ apiRequest: jest.fn().mockResolvedValue({}) }));
 const request = jest.mocked(apiRequest);
 const read = (path: string) => fs.readFileSync(path, 'utf8');
 beforeEach(() => request.mockClear());
+
+describe('function notification routing', () => {
+  it('acknowledges only a function actually opened, not the management menu or an unrelated route', () => {
+    expect(sectionForPath('/operator/providers', 'admin')).toBe('accounts');
+    expect(sectionForPath('/operator/account/abc', 'admin')).toBe('accounts');
+    expect(sectionForPath('/operator/support', 'admin')).toBe('support');
+    expect(sectionForPath('/operator', 'admin')).toBeNull();
+    expect(sectionForPath('/management', 'admin')).toBeNull();
+    expect(sectionForPath('/operator/support-contact', 'admin')).toBeNull();
+    expect(sectionForPath('/activity', 'provider')).toBe('cases');
+    expect(sectionForPath('/activity', 'admin')).toBe('dispatch');
+  });
+  it('sends the snapshot cutoff, leaving later arrivals and the inbox read state alone', async () => {
+    await functionNoticesApi.acknowledge('support', '2026-12-01T01:00:00Z');
+    expect(request).toHaveBeenCalledWith('/api/notifications/sections/support/read', {
+      method: 'POST',
+      body: JSON.stringify({ seenThrough: '2026-12-01T01:00:00Z' }),
+    });
+  });
+});
 
 describe('customer case interruption notices', () => {
   const now = Date.parse('2026-12-01T01:00:00Z');
@@ -25,6 +46,7 @@ describe('customer case interruption notices', () => {
     id: 'case',
     status: 'no_provider',
     cancellationStage: null,
+    cancellationReason: null,
     routingStatus: 'pending',
     events: [{ fromStatus: 'searching', toStatus: 'no_provider', createdAt: item.createdAt }],
   };
@@ -63,6 +85,37 @@ describe('customer case interruption notices', () => {
         events: [{ ...current.events[0], createdAt: new Date(now + 120000).toISOString() }],
       }),
     ).toBeNull();
+  });
+  it('includes the administrator explanation in a cancellation notice', () => {
+    const cancelled = { ...item, kind: 'REQUEST_CANCELLED' };
+    expect(
+      customerCaseNotice(cancelled, {
+        ...current,
+        status: 'cancelled',
+        cancellationStage: 'operational',
+        cancellationReason: '  Shop is unable to attend; please request another team.  ',
+        events: [],
+      })?.reason,
+    ).toBe('Shop is unable to attend; please request another team.');
+    expect(customerCaseNotice(item, { ...current, cancellationReason: 'Old reason' })?.reason).toBeNull();
+  });
+  it('surfaces an en-route provider withdrawal reason for customer decision', () => {
+    expect(
+      customerCaseNotice(item, {
+        ...current,
+        status: 'needs_dispatch',
+        version: 6,
+        providerWithdrawalReason: '  Xe cứu hộ bị thủng lốp trên đường đến.  ',
+        events: [{ fromStatus: 'en_route', toStatus: 'needs_dispatch', createdAt: item.createdAt }],
+      }),
+    ).toEqual({
+      notificationId: 'notice',
+      requestId: 'case',
+      type: 'provider_withdrew',
+      routingUnavailable: false,
+      reason: 'Xe cứu hộ bị thủng lốp trên đường đến.',
+      requestVersion: 6,
+    });
   });
   it('ignores unrelated request identities and notification types', () => {
     expect(customerCaseNotice(item, { ...current, id: 'another-case' })).toBeNull();
@@ -135,7 +188,12 @@ describe('communications API client', () => {
 
 describe('communications migration and UI wiring (static contracts)', () => {
   it('provides an additive one-time upgrade without resetting user data', () => {
-    const sql = read('backend/src/main/resources/db/migration/V11__notification_inbox_and_support.sql');
+    const v3 = read(
+      'backend/src/main/resources/db/migration/V3__communications_working_hours_and_partners.sql',
+    );
+    const start = v3.indexOf('-- Section: V11__notification_inbox_and_support.sql');
+    const end = v3.indexOf('-- Section: V12__shop_address.sql');
+    const sql = v3.slice(start, end);
     expect(sql).not.toMatch(/DROP TABLE|DROP SCHEMA|\bTRUNCATE\s|DELETE FROM/);
     for (const name of ['user_notifications', 'support_tickets', 'support_messages', 'announcements']) {
       expect(sql).toContain(`ALTER TABLE public.${name} ENABLE ROW LEVEL SECURITY`);

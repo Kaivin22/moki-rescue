@@ -1,6 +1,7 @@
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { Colors } from '@/src/constants/colors';
@@ -21,11 +22,11 @@ export function ReviewPanel({ request }: { request: RequestDetails }) {
       await actions.save.mutateAsync({ rating, comment: comment.trim() || undefined });
       setSaved(true);
     } catch (error) {
-      Alert.alert(c.saveReviewError, error instanceof ApiClientError ? error.message : c.retryGeneric);
+      appDialog.alert(c.saveReviewError, error instanceof ApiClientError ? error.message : c.retryGeneric);
     }
   };
   const remove = () =>
-    Alert.alert(c.deleteReviewTitle, c.deleteReviewBody, [
+    appDialog.alert(c.deleteReviewTitle, c.deleteReviewBody, [
       { text: c.no, style: 'cancel' },
       {
         text: c.deleteReview,
@@ -34,7 +35,7 @@ export function ReviewPanel({ request }: { request: RequestDetails }) {
           void actions.remove
             .mutateAsync()
             .catch((error: unknown) =>
-              Alert.alert(
+              appDialog.alert(
                 c.deleteReviewError,
                 error instanceof ApiClientError ? error.message : c.retryGeneric,
               ),

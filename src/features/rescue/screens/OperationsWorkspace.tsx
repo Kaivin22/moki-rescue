@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { NotificationEntry } from '@/src/features/communications/InboxScreens';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/src/constants/colors';
-import { Fonts, Radius, Spacing, Typography } from '@/src/constants/spacing';
+import { Fonts, Radius, Shadow, Spacing, Typography } from '@/src/constants/spacing';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { ApiClientError } from '@/src/features/rescue/api/client';
 import { RequestSummaryCard } from '@/src/features/rescue/components/RequestSummaryCard';
@@ -21,6 +22,8 @@ import { isStaffRole } from '@/src/features/auth/roles';
 import { useCopy, useI18n } from '@/src/i18n';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { NavigationCard } from '@/src/components/atoms/NavigationCard';
+import { AppInput } from '@/src/components/atoms/AppInput';
+import { useFunctionNotices } from '@/src/features/communications/useFunctionNotices';
 import { canChangeAvailability } from '@/src/features/rescue/availabilityPolicy';
 
 const COPY = {
@@ -99,6 +102,7 @@ const COPY = {
 } as const;
 
 export function OperationsWorkspace() {
+  const { desktop, navigation } = useResponsiveLayout();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const role = useAuthStore((state) => state.profile?.role);
@@ -161,6 +165,21 @@ export function OperationsWorkspace() {
   useEffect(() => {
     void stopAvailabilityBackgroundTracking().catch(() => undefined);
   }, []);
+  const [search, setSearch] = useState('');
+  const notices = useFunctionNotices();
+  const normalize = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase();
+  const term = normalize(search.trim());
+  const visibleTeams = (teams.data ?? []).filter((team) =>
+    normalize(`${team.name} ${team.baseAddress ?? ''}`).includes(term),
+  );
+  const visibleRequests = (requests.data ?? []).filter(
+    (request) => !isStaff || normalize(`${request.serviceLabel} ${request.pickupAreaLabel}`).includes(term),
+  );
   const [message, setMessage] = useState<string | null>(null);
   const c = useCopy(COPY);
   const english = useI18n((state) => state.language === 'en');
@@ -171,6 +190,48 @@ export function OperationsWorkspace() {
     provider: provider.data,
     hasActiveRequest: Boolean(requests.data?.length),
   });
+  const availabilityLockReason = (() => {
+    if (!isProvider || canToggle || availability.isPending) return null;
+    if (provider.isError) {
+      return english
+        ? 'Could not load shift readiness from the server. Pull down to retry.'
+        : 'Không kết nối được máy chủ để tải trạng thái nhận ca. Kéo xuống để thử lại.';
+    }
+    if (!provider.data) {
+      return english ? 'Loading team readiness…' : 'Đang tải trạng thái đội cứu hộ…';
+    }
+    if (provider.data.status !== 'active') {
+      return english
+        ? 'Your provider membership is inactive. Contact an administrator.'
+        : 'Tư cách cứu hộ viên chưa hoạt động. Liên hệ quản trị viên để kích hoạt.';
+    }
+    if (provider.data.teamStatus !== 'verified' || !provider.data.shopInServiceArea) {
+      return english
+        ? 'Your shop must be verified and located inside the Da Nang service area.'
+        : 'Cửa hàng cần được xác minh và có tọa độ nằm trong vùng phục vụ Đà Nẵng.';
+    }
+    if (!provider.data.hoursConfigured) {
+      return english
+        ? 'Shop receiving hours are not configured yet. Ask an admin to set the team schedule.'
+        : 'Cửa hàng chưa thiết lập khung giờ nhận cứu hộ. Hãy liên hệ quản trị viên cấu hình lịch hoạt động cho đội.';
+    }
+    if (provider.data.receivingPaused) {
+      return english
+        ? 'Shop receiving is temporarily paused by the operator.'
+        : 'Cửa hàng đang tạm ngừng nhận ca cứu hộ. Liên hệ quản trị viên để mở lại.';
+    }
+    if (!provider.data.receivingUntil) {
+      return english
+        ? 'Currently outside your shop receiving hours. Readiness can only be enabled during open hours.'
+        : 'Hiện đang ngoài khung giờ nhận cứu hộ của cửa hàng. Bạn chỉ có thể bật nhận ca trong giờ hoạt động đã cấu hình.';
+    }
+    if (requests.data?.length) {
+      return english
+        ? 'Complete your active case before turning availability back on.'
+        : 'Bạn đang có ca cứu hộ chưa kết thúc. Hoàn thành ca hiện tại trước khi bật nhận ca mới.';
+    }
+    return null;
+  })();
   const loadError =
     provider.error ?? requests.error ?? teams.error ?? (provider.data?.available ? offers.error : null);
 
@@ -217,10 +278,93 @@ export function OperationsWorkspace() {
     if (isStaff) void teams.refetch();
   };
 
+  const requestCards = (
+    <>
+      {visibleRequests.map((request) => (
+        <View key={request.id} style={styles.requestWrap}>
+          <RequestSummaryCard
+            compact={isStaff}
+            request={request}
+            onPress={() => router.push(`/rescue/${request.id}`)}
+          />
+          {isStaff && request.status === 'no_provider' ? (
+            <AppButton
+              title={retry.isPending ? c.retrying : c.retry}
+              onPress={() => void retryDispatch(request.id)}
+              disabled={retry.isPending}
+              size="sm"
+              variant="outline"
+              style={{ flex: 1 }}
+            />
+          ) : null}
+          {isStaff && request.status === 'needs_dispatch' ? (
+            <AppButton
+              title={reassign.isPending ? c.retrying : c.retry}
+              onPress={() =>
+                void reassign.mutateAsync(request.id).catch((error) => report(error, c.retryError))
+              }
+              disabled={reassign.isPending}
+              size="sm"
+              variant="outline"
+              style={{ flex: 1 }}
+            />
+          ) : null}
+        </View>
+      ))}
+    </>
+  );
+  const personalStats = isProvider && (
+    <View style={[styles.offer, Shadow.card]}>
+      <Text style={styles.cardTitle}>{english ? 'My statistics' : 'Thống kê của tôi'}</Text>
+      {personalStatistics.isPending ? (
+        <Text style={styles.muted}>{english ? 'Loading statistics…' : 'Đang tải thống kê…'}</Text>
+      ) : null}
+      {personalStatistics.isError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {english
+            ? 'Could not load personal statistics. Pull down to retry.'
+            : 'Không tải được thống kê cá nhân. Kéo xuống để thử lại.'}
+        </Text>
+      ) : null}
+      {personalStatistics.data ? (
+        <>
+          <View style={styles.statsRow}>
+            <View style={[styles.statTile, { backgroundColor: Colors.successSoft }]}>
+              <Text style={[styles.statValue, { color: Colors.success }]}>
+                {personalStatistics.data.completedCases}
+              </Text>
+              <Text style={styles.statLabel}>{english ? 'Completed' : 'Hoàn thành'}</Text>
+            </View>
+            <View style={[styles.statTile, { backgroundColor: Colors.primarySoft }]}>
+              <Text style={[styles.statValue, { color: Colors.primaryDeep }]}>
+                {personalStatistics.data.activeCases}
+              </Text>
+              <Text style={styles.statLabel}>{english ? 'In progress' : 'Đang xử lý'}</Text>
+            </View>
+            <View style={[styles.statTile, { backgroundColor: Colors.amberSoft }]}>
+              <Text style={[styles.statValue, { color: Colors.amber }]}>
+                {personalStatistics.data.cancelledCases}
+              </Text>
+              <Text style={styles.statLabel}>{english ? 'Cancelled' : 'Đã hủy'}</Text>
+            </View>
+          </View>
+          <RatingBadge
+            rating={personalStatistics.data.rating}
+            label={english ? 'My ratings' : 'Đánh giá của tôi'}
+            compact
+          />
+        </>
+      ) : null}
+    </View>
+  );
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: Spacing.xl + insets.bottom }]}
+        contentContainerStyle={[
+          styles.content,
+          desktop && { maxWidth: PageWidths.wide, padding: 32 },
+          { paddingBottom: Spacing.xl + insets.bottom },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={
@@ -240,7 +384,7 @@ export function OperationsWorkspace() {
                 ? 'Dispatch queue'
                 : 'Hàng đợi điều phối'}
           </Text>
-          <NotificationEntry compact />
+          {!navigation && <NotificationEntry compact />}
         </View>
         {message ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -260,151 +404,146 @@ export function OperationsWorkspace() {
           </View>
         ) : null}
         {isProvider ? (
-          <>
-            <ProviderAvailabilityCard
-              key={providerId}
-              status={provider.data}
-              teamLabel={provider.data?.teamName ?? (provider.isError ? c.providerError : c.loadingTeam)}
-              canChange={canToggle}
-              english={english}
-              save={availability.mutateAsync}
-            />
-            <NavigationCard
-              icon="star-outline"
-              title={english ? 'Reviews about my service' : 'Khách đánh giá tôi'}
-              description={
-                english
-                  ? 'Ratings and feedback from your completed cases'
-                  : 'Xem số sao và phản hồi về các ca bạn đã thực hiện'
-              }
-              onPress={() => router.push('/reviews')}
-            />
-            {provider.data &&
-            (!provider.data.shopInServiceArea || provider.data.teamStatus !== 'verified') ? (
-              <Text style={styles.notice}>
-                {english
-                  ? 'Your shop must be verified and have coordinates inside the service area. Contact an administrator.'
-                  : 'Cửa hàng cần được xác minh và có tọa độ trong vùng phục vụ. Liên hệ admin để cập nhật.'}
-              </Text>
-            ) : null}
-            {!provider.data?.available && requests.data?.length ? (
-              <Text style={styles.notice}>
-                {english
-                  ? 'Finish your current case before receiving another.'
-                  : 'Hoàn thành ca đang xử lý trước khi bật nhận ca mới.'}
-              </Text>
-            ) : null}
-            {provider.data && provider.data.status !== 'active' ? (
-              <Text style={styles.notice}>
-                {english
-                  ? 'Your provider membership is inactive. Contact an administrator.'
-                  : 'Tư cách cứu hộ viên chưa hoạt động. Liên hệ quản trị viên để kiểm tra.'}
-              </Text>
-            ) : null}
-            {provider.data?.qualityNotice ? (
-              <View style={styles.qualityNotice}>
-                <Ionicons name="warning-outline" size={20} color={Colors.warning} />
-                <View style={styles.flex}>
-                  <Text style={styles.cardTitle}>{c.qualityNotice}</Text>
-                  <Text style={styles.muted}>{provider.data.qualityNotice}</Text>
-                  <Text style={styles.warning}>
-                    {provider.data.qualityWarningCount} {c.warningCount}
-                  </Text>
-                  {provider.data.suspensionReviewRecommended ? (
-                    <Text style={styles.dangerText}>{c.suspensionReview}</Text>
-                  ) : null}
-                </View>
-              </View>
-            ) : null}
-
-            <Text style={styles.section}>{c.offers}</Text>
-            {(provider.data?.available ? (offers.data ?? []) : []).map((offer) => (
-              <View key={offer.id} style={styles.offer}>
-                <View style={styles.offerTop}>
-                  <Text style={styles.offerBadge}>{english ? 'New request' : 'Ca cứu hộ mới'}</Text>
-                  <Text style={styles.eta}>
-                    {english ? 'Arrival: ' : 'Thời gian đến: '}
-                    {Math.max(1, Math.ceil(offer.etaSeconds / 60))} {c.minutes}
-                  </Text>
-                </View>
-                <Text style={styles.offerTitle}>{offer.serviceLabel}</Text>
-                <Text style={styles.muted}>{offer.pickupAreaLabel}</Text>
-                {offer.issueDescription ? (
-                  <Text style={styles.cardTitle}>{offer.issueDescription}</Text>
-                ) : null}
-                <Text style={styles.distance}>
-                  {(offer.roadDistanceM / 1000).toFixed(1)} {c.byRoad}
+          <View style={{ flexDirection: desktop ? 'row' : 'column', gap: 24, alignItems: 'flex-start' }}>
+            <View style={{ width: desktop ? '40%' : '100%', gap: 16 }}>
+              <ProviderAvailabilityCard
+                key={providerId}
+                status={provider.data}
+                teamLabel={provider.data?.teamName ?? (provider.isError ? c.providerError : c.loadingTeam)}
+                canChange={canToggle}
+                lockReason={availabilityLockReason}
+                english={english}
+                save={availability.mutateAsync}
+              />
+              {personalStats}
+              <NavigationCard
+                icon="star-outline"
+                title={english ? 'Reviews about my service' : 'Khách đánh giá tôi'}
+                badgeCount={notices.data?.counts.reviews}
+                description={
+                  english
+                    ? 'Ratings and feedback from your completed cases'
+                    : 'Xem số sao và phản hồi về các ca bạn đã thực hiện'
+                }
+                onPress={() => router.push('/reviews')}
+              />
+              {provider.data &&
+              (!provider.data.shopInServiceArea || provider.data.teamStatus !== 'verified') ? (
+                <Text style={styles.notice}>
+                  {english
+                    ? 'Your shop must be verified and have coordinates inside the service area. Contact an administrator.'
+                    : 'Cửa hàng cần được xác minh và có tọa độ trong vùng phục vụ. Liên hệ admin để cập nhật.'}
                 </Text>
-                <View style={styles.offerActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={accept.isPending ? c.accepting : c.accept}
-                    accessibilityState={{ disabled: accept.isPending || decline.isPending }}
-                    disabled={accept.isPending || decline.isPending}
-                    style={[styles.acceptButton, (accept.isPending || decline.isPending) && styles.disabled]}
-                    onPress={() => void acceptOffer(offer.id, offer.requestVersion)}
-                  >
-                    <Text style={styles.acceptText}>{accept.isPending ? c.accepting : c.accept}</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={decline.isPending ? c.declining : c.decline}
-                    accessibilityState={{ disabled: accept.isPending || decline.isPending }}
-                    disabled={accept.isPending || decline.isPending}
-                    style={[styles.declineButton, (accept.isPending || decline.isPending) && styles.disabled]}
-                    onPress={() => void declineOffer(offer.id)}
-                  >
-                    <Text style={styles.declineText}>{decline.isPending ? c.declining : c.decline}</Text>
-                  </Pressable>
+              ) : null}
+              {!provider.data?.available && requests.data?.length ? (
+                <Text style={styles.notice}>
+                  {english
+                    ? 'Finish your current case before receiving another.'
+                    : 'Hoàn thành ca đang xử lý trước khi bật nhận ca mới.'}
+                </Text>
+              ) : null}
+              {provider.data && provider.data.status !== 'active' ? (
+                <Text style={styles.notice}>
+                  {english
+                    ? 'Your provider membership is inactive. Contact an administrator.'
+                    : 'Tư cách cứu hộ viên chưa hoạt động. Liên hệ quản trị viên để kiểm tra.'}
+                </Text>
+              ) : null}
+              {provider.data?.qualityNotice ? (
+                <View style={styles.qualityNotice}>
+                  <Ionicons name="warning-outline" size={20} color={Colors.warning} />
+                  <View style={styles.flex}>
+                    <Text style={styles.cardTitle}>{c.qualityNotice}</Text>
+                    <Text style={styles.muted}>{provider.data.qualityNotice}</Text>
+                    <Text style={styles.warning}>
+                      {provider.data.qualityWarningCount} {c.warningCount}
+                    </Text>
+                    {provider.data.suspensionReviewRecommended ? (
+                      <Text style={styles.dangerText}>{c.suspensionReview}</Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))}
-            {provider.data?.available && offers.isSuccess && offers.data.length === 0 ? (
-              <Text style={styles.muted}>{c.noOffers}</Text>
-            ) : null}
-            <Text style={styles.section}>{c.active}</Text>
-            {requests.isSuccess && requests.data.length === 0 ? (
-              <Text style={styles.muted}>
-                {english ? 'No case is currently assigned to you.' : 'Hiện chưa có ca nào được giao cho bạn.'}
-              </Text>
-            ) : null}
-          </>
+              ) : null}
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 16 }}>
+              <Text style={styles.section}>{c.offers}</Text>
+              {(provider.data?.available ? (offers.data ?? []) : []).map((offer) => (
+                <View key={offer.id} style={[styles.offer, styles.offerUrgent, Shadow.elevated]}>
+                  <View style={styles.offerTop}>
+                    <View style={styles.offerBadgeWrap}>
+                      <Ionicons name="flash-outline" size={14} color={Colors.primaryDeep} />
+                      <Text style={styles.offerBadgeText}>{english ? 'New request' : 'Ca cứu hộ mới'}</Text>
+                    </View>
+                    <View style={styles.offerMetricPills}>
+                      <View style={styles.etaPill}>
+                        <Ionicons name="time-outline" size={13} color={Colors.primaryDeep} />
+                        <Text style={styles.eta}>
+                          {Math.max(1, Math.ceil(offer.etaSeconds / 60))} {c.minutes}
+                        </Text>
+                      </View>
+                      <View style={styles.distancePill}>
+                        <Ionicons name="navigate-outline" size={13} color={Colors.teal} />
+                        <Text style={styles.distance}>{(offer.roadDistanceM / 1000).toFixed(1)} km</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={styles.offerTitle}>{offer.serviceLabel}</Text>
+                  <View style={styles.offerAddressRow}>
+                    <Ionicons name="location-outline" size={15} color={Colors.textMuted} />
+                    <Text style={styles.muted}>{offer.pickupAreaLabel}</Text>
+                  </View>
+                  {offer.issueDescription ? (
+                    <View style={styles.issueBox}>
+                      <Text style={styles.cardTitle}>{offer.issueDescription}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.offerActions}>
+                    <AppButton
+                      title={accept.isPending ? c.accepting : c.accept}
+                      leftIcon="checkmark-circle-outline"
+                      onPress={() => void acceptOffer(offer.id, offer.requestVersion)}
+                      disabled={accept.isPending || decline.isPending}
+                      size="sm"
+                      variant="primary"
+                      style={{ flex: 1 }}
+                    />
+                    <AppButton
+                      title={decline.isPending ? c.declining : c.decline}
+                      onPress={() => void declineOffer(offer.id)}
+                      disabled={accept.isPending || decline.isPending}
+                      size="sm"
+                      variant="outline"
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              ))}
+              {provider.data?.available && offers.isSuccess && offers.data.length === 0 ? (
+                <Text style={styles.muted}>{c.noOffers}</Text>
+              ) : null}
+              <Text style={styles.section}>{c.active}</Text>
+              {requestCards}
+              {requests.isSuccess && requests.data.length === 0 ? (
+                <Text style={styles.muted}>
+                  {english
+                    ? 'No case is currently assigned to you.'
+                    : 'Hiện chưa có ca nào được giao cho bạn.'}
+                </Text>
+              ) : null}
+            </View>
+          </View>
         ) : null}
 
         {isStaff ? (
           <>
-            <Text style={styles.subtitle}>{c.staffSubtitle}</Text>
-            <Pressable
-              style={styles.manageButton}
-              onPress={() => router.push('/operator/attention')}
-              accessibilityRole="button"
-              accessibilityLabel={c.attentionQueue}
-            >
-              <Ionicons name="warning-outline" size={19} color={Colors.primary} />
-              <Text style={styles.manageText}>{c.attentionQueue}</Text>
-            </Pressable>
-            {role === 'admin' ? (
-              <>
-                <Pressable
-                  style={styles.manageButton}
-                  onPress={() => router.push('/operator')}
-                  accessibilityRole="button"
-                  accessibilityLabel={c.manage}
-                >
-                  <Ionicons name="settings-outline" size={19} color={Colors.primary} />
-                  <Text style={styles.manageText}>{c.manage}</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.manageButton}
-                  onPress={() => router.push('/operator/audit')}
-                  accessibilityRole="button"
-                  accessibilityLabel={c.auditLog}
-                >
-                  <Ionicons name="document-text-outline" size={19} color={Colors.primary} />
-                  <Text style={styles.manageText}>{c.auditLog}</Text>
-                </Pressable>
-              </>
-            ) : null}
+            <AppInput
+              accessibilityLabel={english ? 'Search dispatch' : 'Tìm kiếm điều phối'}
+              placeholder={english ? 'Shop, service or address' : 'Tìm cửa hàng, dịch vụ hoặc địa chỉ'}
+              leftIcon="search-outline"
+              value={search}
+              onChangeText={setSearch}
+              autoCorrect={false}
+            />
             <Text style={styles.section}>{c.teams}</Text>
             {teams.isError ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -412,42 +551,44 @@ export function OperationsWorkspace() {
               </Text>
             ) : null}
             <View style={styles.teamGrid}>
-              {(teams.data ?? []).map((team) => (
+              {visibleTeams.map((team) => (
                 <Pressable
                   key={team.id}
-                  style={styles.teamCard}
+                  style={[styles.teamCard, desktop && { flexBasis: '47%' }]}
                   accessibilityRole="button"
-                  accessibilityLabel={`${team.name}. ${english ? 'View providers and phone numbers' : 'Xem cứu hộ viên và số liên hệ'}`}
+                  accessibilityLabel={team.name}
                   onPress={() => router.push(`/operator/team/${team.id}/dispatch`)}
                 >
-                  <Ionicons name="people" size={22} color={Colors.primary} />
-                  <Text style={styles.cardTitle}>{team.name}</Text>
-                  <Text style={styles.muted}>
-                    {team.activeProviders} {c.providers}
-                  </Text>
-                  <Text style={(team.readyProviders ?? 0) > 0 ? styles.verified : styles.muted}>
-                    {team.readyProviders == null
-                      ? english
-                        ? 'Receiving status unavailable'
-                        : 'Chưa có trạng thái nhận ca'
-                      : team.readyProviders > 0
-                        ? `${team.readyProviders} ${english ? 'ready to receive' : 'người sẵn sàng nhận ca'}`
-                        : english
-                          ? 'Not ready to receive'
-                          : 'Không sẵn sàng nhận ca'}
-                  </Text>
-                  <RatingBadge rating={team.rating} label={c.teamReputation} compact />
-                  {team.qualityWarningCount > 0 ? (
-                    <Text style={team.suspensionReviewRecommended ? styles.dangerText : styles.warning}>
-                      {team.qualityWarningCount} {c.warningCount}
+                  <View style={styles.teamIcon}>
+                    <Ionicons name="storefront-outline" size={21} color={Colors.primary} />
+                  </View>
+                  <View style={styles.teamCopy}>
+                    <View style={styles.teamHeading}>
+                      <Text style={styles.teamName} numberOfLines={1}>
+                        {team.name}
+                      </Text>
+                      <Text style={(team.readyProviders ?? 0) > 0 ? styles.verified : styles.muted}>
+                        {team.readyProviders == null
+                          ? english
+                            ? 'Unknown'
+                            : 'Chưa rõ'
+                          : team.readyProviders > 0
+                            ? `${team.readyProviders} ${english ? 'ready' : 'sẵn sàng'}`
+                            : english
+                              ? 'Offline'
+                              : 'Chưa sẵn sàng'}
+                      </Text>
+                    </View>
+                    <Text style={styles.muted} numberOfLines={1}>
+                      {team.activeProviders} {c.providers} · {c[team.status]}
                     </Text>
-                  ) : null}
-                  <Text
-                    style={[styles.teamStatus, team.status === 'verified' ? styles.verified : styles.warning]}
-                  >
-                    {c[team.status]}
-                  </Text>
-                  <Text style={styles.retryText}>{english ? 'View team' : 'Xem đội'} →</Text>
+                    {team.baseAddress ? (
+                      <Text style={styles.muted} numberOfLines={1}>
+                        {team.baseAddress}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
                 </Pressable>
               ))}
             </View>
@@ -455,73 +596,7 @@ export function OperationsWorkspace() {
           </>
         ) : null}
 
-        {(requests.data ?? []).map((request) => (
-          <View key={request.id} style={styles.requestWrap}>
-            <RequestSummaryCard request={request} onPress={() => router.push(`/rescue/${request.id}`)} />
-            {isStaff && request.status === 'no_provider' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={retry.isPending ? c.retrying : c.retry}
-                accessibilityState={{ disabled: retry.isPending }}
-                disabled={retry.isPending}
-                style={[styles.retryButton, retry.isPending && styles.disabled]}
-                onPress={() => void retryDispatch(request.id)}
-              >
-                <Ionicons name="refresh" size={17} color={Colors.primary} />
-                <Text style={styles.retryText}>{retry.isPending ? c.retrying : c.retry}</Text>
-              </Pressable>
-            ) : null}
-            {isStaff && request.status === 'needs_dispatch' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={reassign.isPending ? c.retrying : c.retry}
-                accessibilityState={{ disabled: reassign.isPending }}
-                disabled={reassign.isPending}
-                style={[styles.retryButton, reassign.isPending && styles.disabled]}
-                onPress={() =>
-                  void reassign.mutateAsync(request.id).catch((error) => report(error, c.retryError))
-                }
-              >
-                <Ionicons name="git-compare-outline" size={17} color={Colors.primary} />
-                <Text style={styles.retryText}>{reassign.isPending ? c.retrying : c.retry}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ))}
-        {isProvider && (
-          <View style={styles.offer}>
-            <Text style={styles.cardTitle}>{english ? 'My statistics' : 'Thống kê của tôi'}</Text>
-            {personalStatistics.isPending ? (
-              <Text style={styles.muted}>{english ? 'Loading statistics…' : 'Đang tải thống kê…'}</Text>
-            ) : null}
-            {personalStatistics.isError ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {english
-                  ? 'Could not load personal statistics. Pull down to retry.'
-                  : 'Không tải được thống kê cá nhân. Kéo xuống để thử lại.'}
-              </Text>
-            ) : null}
-            {personalStatistics.data ? (
-              <>
-                <Text style={styles.muted}>
-                  {english ? 'Completed' : 'Đã hoàn thành'}: {personalStatistics.data.completedCases}
-                </Text>
-                <Text style={styles.muted}>
-                  {english ? 'In progress' : 'Đang xử lý'}: {personalStatistics.data.activeCases}
-                </Text>
-                <Text style={styles.muted}>
-                  {english ? 'Cancelled while assigned' : 'Đã hủy khi được giao'}:{' '}
-                  {personalStatistics.data.cancelledCases}
-                </Text>
-                <RatingBadge
-                  rating={personalStatistics.data.rating}
-                  label={english ? 'My ratings' : 'Đánh giá của tôi'}
-                  compact
-                />
-              </>
-            ) : null}
-          </View>
-        )}
+        {isStaff && requestCards}
       </ScrollView>
     </SafeAreaView>
   );
@@ -556,6 +631,59 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.xl,
     borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  offerUrgent: {
+    borderWidth: 1.5,
+    borderColor: Colors.primaryBorder,
+  },
+  statsRow: { flexDirection: 'row', gap: Spacing.sm },
+  statTile: {
+    flex: 1,
+    padding: 12,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statValue: { ...Typography.h2, fontVariant: ['tabular-nums'] },
+  statLabel: { ...Typography.label, color: Colors.textSecondary, textAlign: 'center' },
+  offerBadgeWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.primarySoft,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: Radius.full,
+  },
+  offerBadgeText: { ...Typography.label, color: Colors.primaryDeep },
+  offerMetricPills: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  etaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.accentSoft,
+  },
+  distancePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.tealSoft,
+  },
+  offerAddressRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  issueBox: {
+    padding: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   offerBadge: {
     ...Typography.caption,
@@ -566,9 +694,15 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   offerTitle: { ...Typography.h2, color: Colors.textPrimary },
-  offerTop: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between' },
-  eta: { ...Typography.caption, color: Colors.textSecondary },
-  distance: { ...Typography.caption, color: Colors.primary },
+  offerTop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  eta: { ...Typography.label, color: Colors.primaryDeep, fontVariant: ['tabular-nums'] },
+  distance: { ...Typography.label, color: Colors.teal, fontVariant: ['tabular-nums'] },
   acceptButton: {
     flex: 1,
     alignItems: 'center',
@@ -591,11 +725,26 @@ const styles = StyleSheet.create({
   teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   teamCard: {
     width: '100%',
-    padding: Spacing.md,
-    gap: 4,
-    borderRadius: Radius.lg,
+    padding: 12,
+    gap: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.cardBg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
+  teamIcon: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+  },
+  teamCopy: { flex: 1, minWidth: 0, gap: 3 },
+  teamHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  teamName: { ...Typography.bodyBold, color: Colors.textPrimary, flex: 1, minWidth: 0 },
   teamStatus: { ...Typography.caption, textTransform: 'capitalize' },
   verified: { color: Colors.success },
   warning: { color: Colors.warning },

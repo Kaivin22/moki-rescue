@@ -1,7 +1,8 @@
+import { useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { MapView, Marker, Polyline, type MapViewHandle } from '@/src/components/MapWrapper';
@@ -11,7 +12,8 @@ import { useRequest, useRoadRoute, useProviderTracking } from '@/src/features/re
 import { LiveTrackingStatus } from '@/src/features/rescue/components/LiveTrackingStatus';
 import { RatingBadge } from '@/src/features/rescue/components/RatingBadge';
 import { NavigationTarget } from '@/src/features/rescue/components/NavigationTarget';
-import { googleMapsNavigationUrl, navigationDestination } from '@/src/features/rescue/services/navigation';
+import { navigationDestination } from '@/src/features/rescue/services/navigation';
+import { openGoogleMapsNavigation } from '@/src/features/rescue/services/openNavigation';
 import { isLiveStatus } from '@/src/features/rescue/status';
 import { useCopy, useI18n } from '@/src/i18n';
 import { useReduceMotion } from '@/src/hooks/useReduceMotion';
@@ -85,6 +87,7 @@ function displayPhone(phone: string) {
 }
 
 export default function RescueMapScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -109,13 +112,19 @@ export default function RescueMapScreen() {
   const [navigationError, setNavigationError] = useState(false);
   const pickupLatitude = request?.pickupLatitude;
   const pickupLongitude = request?.pickupLongitude;
-  const routeTarget = useMemo(
-    () =>
-      pickupLatitude != null && pickupLongitude != null
-        ? { latitude: pickupLatitude, longitude: pickupLongitude }
-        : null,
-    [pickupLatitude, pickupLongitude],
-  );
+  const destinationLatitude = request?.destinationLatitude;
+  const destinationLongitude = request?.destinationLongitude;
+  const transporting =
+    request?.activeWorkType === 'transport' &&
+    (request.status === 'transporting' || request.status === 'awaiting_completion');
+  const routeTarget = useMemo(() => {
+    if (transporting && destinationLatitude != null && destinationLongitude != null) {
+      return { latitude: destinationLatitude, longitude: destinationLongitude };
+    }
+    return pickupLatitude != null && pickupLongitude != null
+      ? { latitude: pickupLatitude, longitude: pickupLongitude }
+      : null;
+  }, [transporting, destinationLatitude, destinationLongitude, pickupLatitude, pickupLongitude]);
 
   const region = useMemo(() => {
     if (!request) return undefined;
@@ -145,10 +154,11 @@ export default function RescueMapScreen() {
     const coordinates = currentLocation ? [...baseCoordinates, currentLocation] : baseCoordinates;
     mapRef.current?.fitToCoordinates(coordinates, {
       animated: !reduceMotion,
-      edgePadding: { top: insets.top + 82, right: 36, bottom: sheetHeight + 16, left: 36 },
+      edgePadding: { top: insets.top + 82, right: 36, bottom: desktop ? 24 : sheetHeight + 16, left: 36 },
     });
   }, [
     sheetHeight,
+    desktop,
     insets.top,
     mapReady,
     providerLocation,
@@ -202,7 +212,7 @@ export default function RescueMapScreen() {
   const openNavigation = async () => {
     setNavigationError(false);
     try {
-      await Linking.openURL(googleMapsNavigationUrl(navigationDestination(request)));
+      await openGoogleMapsNavigation(navigationDestination(request), providerLocation);
     } catch {
       setNavigationError(true);
     }
@@ -212,10 +222,11 @@ export default function RescueMapScreen() {
     <View style={styles.screen}>
       <MapView
         ref={mapRef}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, desktop && { right: 400 }]}
         initialRegion={region}
-        mapPadding={{ top: insets.top + 72, right: 28, bottom: sheetHeight + 8, left: 28 }}
+        mapPadding={{ top: insets.top + 72, right: 28, bottom: desktop ? 24 : sheetHeight + 8, left: 28 }}
         toolbarEnabled={false}
+        scrollWheelZoom
         showsMyLocationButton={false}
         loadingEnabled
         onMapReady={() => setMapReady((count) => count + 1)}
@@ -267,79 +278,100 @@ export default function RescueMapScreen() {
       >
         <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
       </Pressable>
-      <View style={[styles.titleChip, { top: insets.top + Spacing.sm }]} pointerEvents="none">
+      <View
+        style={[
+          styles.titleChip,
+          { top: insets.top + Spacing.sm, right: desktop ? 400 + Spacing.md : Spacing.md },
+        ]}
+        pointerEvents="none"
+      >
         <Text style={styles.title}>{c.title}</Text>
       </View>
 
       <View
         onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
-        style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}
+        style={[
+          styles.sheet,
+          { paddingBottom: insets.bottom + Spacing.md, maxHeight: desktop ? '100%' : '55%' },
+          desktop && {
+            top: 0,
+            bottom: 0,
+            left: 'auto',
+            right: 0,
+            width: 400,
+            borderRadius: 0,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
+          },
+        ]}
       >
-        <View style={styles.handle} />
-        {request.status === 'en_route' && (
-          <LiveTrackingStatus data={tracking.data} failed={tracking.isError} />
-        )}
-        <View style={styles.statusRow}>
-          <Ionicons
-            name={
-              hasRoadRoute ? 'navigate-circle' : routingUnavailable ? 'warning-outline' : 'locate-outline'
-            }
-            size={26}
-            color={hasRoadRoute ? Colors.success : routingUnavailable ? Colors.error : Colors.warning}
-          />
-          <View style={styles.flex}>
-            <Text style={styles.statusText}>{mapStatus}</Text>
-            <Text style={styles.caption}>{c.noStraightLine}</Text>
-          </View>
-        </View>
-        {route.isError && providerLocation && isLiveStatus(request.status) ? (
-          <AppButton
-            title={c.retryRoute}
-            variant="outline"
-            loading={route.isFetching}
-            onPress={() => void route.refetch()}
-          />
-        ) : null}
-        {request.providerName ? (
-          <View style={styles.providerRow}>
-            <View style={styles.providerIcon}>
-              <Ionicons name="person" size={22} color={Colors.white} />
-            </View>
+        <ScrollView contentContainerStyle={{ gap: 16 }} showsVerticalScrollIndicator={false}>
+          {!desktop && <View style={styles.handle} />}
+          {request.status === 'en_route' && (
+            <LiveTrackingStatus data={tracking.data} failed={tracking.isError} />
+          )}
+          <View style={styles.statusRow}>
+            <Ionicons
+              name={
+                hasRoadRoute ? 'navigate-circle' : routingUnavailable ? 'warning-outline' : 'locate-outline'
+              }
+              size={26}
+              color={hasRoadRoute ? Colors.success : routingUnavailable ? Colors.error : Colors.warning}
+            />
             <View style={styles.flex}>
-              <Text style={styles.providerName}>{request.providerName}</Text>
-              <RatingBadge rating={request.providerRating} label={c.provider} compact />
-              {providerLocation ? (
-                <Text style={styles.updated}>
-                  {c.updated}{' '}
-                  {new Date(providerLocation.recordedAt).toLocaleTimeString(
-                    language === 'en' ? 'en-US' : 'vi-VN',
-                  )}
-                </Text>
+              <Text style={styles.statusText}>{mapStatus}</Text>
+              <Text style={styles.caption}>{c.noStraightLine}</Text>
+            </View>
+          </View>
+          {route.isError && providerLocation && isLiveStatus(request.status) ? (
+            <AppButton
+              title={c.retryRoute}
+              variant="outline"
+              loading={route.isFetching}
+              onPress={() => void route.refetch()}
+            />
+          ) : null}
+          {request.providerName ? (
+            <View style={styles.providerRow}>
+              <View style={styles.providerIcon}>
+                <Ionicons name="person" size={22} color={Colors.white} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.providerName}>{request.providerName}</Text>
+                <RatingBadge rating={request.providerRating} label={c.provider} compact />
+                {providerLocation ? (
+                  <Text style={styles.updated}>
+                    {c.updated}{' '}
+                    {new Date(providerLocation.recordedAt).toLocaleTimeString(
+                      language === 'en' ? 'en-US' : 'vi-VN',
+                    )}
+                  </Text>
+                ) : null}
+              </View>
+              {request.providerContactPhone ? (
+                <Pressable
+                  style={styles.call}
+                  onPress={() => void Linking.openURL(`tel:${request.providerContactPhone}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${c.call} ${displayPhone(request.providerContactPhone)}`}
+                >
+                  <Ionicons name="call" size={21} color={Colors.primaryDark} />
+                </Pressable>
               ) : null}
             </View>
-            {request.providerContactPhone ? (
-              <Pressable
-                style={styles.call}
-                onPress={() => void Linking.openURL(`tel:${request.providerContactPhone}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${c.call} ${displayPhone(request.providerContactPhone)}`}
-              >
-                <Ionicons name="call" size={21} color={Colors.primaryDark} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        {canNavigate ? (
-          <View style={styles.navigation}>
-            <NavigationTarget request={request} />
-            {navigationError ? (
-              <Text accessibilityRole="alert" style={styles.navigationError}>
-                {c.navigationError}
-              </Text>
-            ) : null}
-            <AppButton title={c.navigate} variant="outline" onPress={() => void openNavigation()} />
-          </View>
-        ) : null}
+          ) : null}
+          {canNavigate ? (
+            <View style={styles.navigation}>
+              <NavigationTarget request={request} />
+              {navigationError ? (
+                <Text accessibilityRole="alert" style={styles.navigationError}>
+                  {c.navigationError}
+                </Text>
+              ) : null}
+              <AppButton title={c.navigate} variant="outline" onPress={() => void openNavigation()} />
+            </View>
+          ) : null}
+        </ScrollView>
       </View>
     </View>
   );

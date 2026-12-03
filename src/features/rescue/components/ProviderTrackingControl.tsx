@@ -45,9 +45,17 @@ export function ProviderTrackingControl({ requestId }: { requestId: string }) {
         style={{ ...Typography.caption, color: error ? Colors.error : Colors.textSecondary }}
       >
         {error
-          ? en
-            ? 'Could not update location. Check GPS permission and internet, then try again.'
-            : 'Chưa cập nhật được vị trí. Kiểm tra quyền GPS, kết nối rồi thử lại.'
+          ? sharing.error === 'permission'
+            ? en
+              ? 'Location permission is blocked. Enable it in device settings and try again.'
+              : 'Ứng dụng chưa có quyền vị trí. Hãy bật quyền vị trí trong cài đặt thiết bị.'
+            : sharing.error === 'gps'
+              ? en
+                ? 'GPS signal is weak or inaccurate (>150m, common indoors). Move to an open area to update.'
+                : 'Tín hiệu GPS đang yếu hoặc sai số lớn (>150m, thường gặp khi ở trong nhà). Hãy ra nơi thoáng hơn để tự cập nhật.'
+              : en
+                ? 'Could not send location to server. Check your internet connection and try again.'
+                : 'Chưa gửi được vị trí lên máy chủ. Kiểm tra kết nối mạng rồi thử lại.'
           : enabled && sharing.mode === 'foreground'
             ? en
               ? 'Keep this app open to update your location.'

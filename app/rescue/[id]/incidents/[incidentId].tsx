@@ -1,4 +1,12 @@
-import { RescueSectionScreen } from '@/src/features/rescue/screens/RescueSectionScreen';
-export default function CaseIncidentScreen() {
-  return <RescueSectionScreen section="incident" />;
+import { Redirect, useLocalSearchParams } from 'expo-router';
+export default function CasePanelAlias() {
+  const { id, incidentId } = useLocalSearchParams<{ id: string; incidentId?: string }>();
+  return (
+    <Redirect
+      href={{
+        pathname: '/rescue/[id]',
+        params: { id, panel: 'incident', ...(incidentId ? { reportId: incidentId } : {}) },
+      }}
+    />
+  );
 }

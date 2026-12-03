@@ -2,39 +2,37 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DispatchSupportEntry } from '@/src/features/support/DispatchSupport';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
 import { Colors } from '@/src/constants/colors';
 import { ApiClientError } from '@/src/features/rescue/api/client';
-import { useSupportAction } from '@/src/features/rescue/hooks/useRescueActions';
 import { useRequestMutation } from '@/src/features/rescue/hooks/useRescueQueries';
 import {
   customerCancellationReasons,
-  customerFeedbackReasons,
   requiresAssistedCancellation,
   transportQuoteNeedsDestination,
-  type CustomerFeedbackAction,
-  type CustomerFeedbackReason,
 } from '@/src/features/rescue/services/rescueDetailsPolicy';
 import { canCustomerCancel } from '@/src/features/rescue/status';
+import { useI18n } from '@/src/i18n';
 import type { CancellationReasonCode, RequestDetails } from '@/src/types/rescue';
 import { useRescueDetailsCopy } from './rescueDetailsCopy';
 import { rescueDetailsStyles as styles } from './rescueDetailsStyles';
 
-export function CustomerRescueActions({ request }: { request: RequestDetails }) {
+export function CustomerRescueActions({
+  request,
+  onReportIncident,
+}: {
+  request: RequestDetails;
+  onReportIncident?: () => void;
+}) {
   const router = useRouter();
   const actions = useRequestMutation(request.id);
-  const support = useSupportAction(request.id);
   const c = useRescueDetailsCopy();
+  const english = useI18n((state) => state.language === 'en');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reasonCode, setReasonCode] = useState<CancellationReasonCode | null>(null);
   const [cancelNote, setCancelNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const [feedbackAction, setFeedbackAction] = useState<CustomerFeedbackAction | null>(null);
-  const [feedbackReason, setFeedbackReason] = useState<CustomerFeedbackReason | null>(null);
-  const [feedbackNote, setFeedbackNote] = useState('');
-  const [supportRequested, setSupportRequested] = useState(false);
 
   const run = async (operation: Promise<unknown>) => {
     setMessage(null);
@@ -67,50 +65,8 @@ export function CustomerRescueActions({ request }: { request: RequestDetails }) 
     }
   };
 
-  const feedbackReasons = customerFeedbackReasons(feedbackAction);
-  const submitFeedback = async () => {
-    if (!feedbackAction || !feedbackReason) return setMessage(c.feedbackReasonRequired);
-    if (feedbackReason === 'other' && feedbackNote.trim().length < 5) {
-      return setMessage(c.otherReasonRequired);
-    }
-    setMessage(null);
-    try {
-      await actions.action.mutateAsync({
-        action: feedbackAction,
-        version: request.version,
-        reasonCode: feedbackReason,
-        note: feedbackNote.trim() || undefined,
-      });
-      setFeedbackAction(null);
-      setFeedbackReason(null);
-      setFeedbackNote('');
-    } catch (error) {
-      setMessage(error instanceof ApiClientError ? error.message : c.actionError);
-    }
-  };
-
-  const requestDispatchSupport = async () => {
-    setMessage(null);
-    try {
-      await support.mutateAsync('assisted_cancellation');
-      setSupportRequested(true);
-      setMessage(c.supportRequested);
-    } catch (error) {
-      setMessage(error instanceof ApiClientError ? error.message : c.supportError);
-    }
-  };
-
   return (
     <View style={styles.actions}>
-      {request.status === 'diagnosing' || request.status === 'awaiting_arrival_confirmation' ? (
-        <>
-          <AppButton
-            title={c.rejectArrival}
-            variant="outline"
-            onPress={() => setFeedbackAction('reject_arrival')}
-          />
-        </>
-      ) : null}
       {request.status === 'awaiting_quote' && request.currentQuote?.status === 'pending' ? (
         <>
           {transportNeedsDestination ? (
@@ -150,54 +106,6 @@ export function CustomerRescueActions({ request }: { request: RequestDetails }) 
             }
           />
         </>
-      ) : null}
-      {feedbackAction ? (
-        <View style={styles.feedbackPanel}>
-          <Text style={styles.section}>{c.feedbackTitle}</Text>
-          <View accessibilityRole="radiogroup" style={styles.reasonList}>
-            {feedbackReasons.map((code) => {
-              const selected = feedbackReason === code;
-              return (
-                <Pressable
-                  key={code}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={c.feedbackReasons[code]}
-                  onPress={() => setFeedbackReason(code)}
-                  style={[styles.reasonOption, selected && styles.reasonOptionSelected]}
-                >
-                  <Ionicons
-                    name={selected ? 'radio-button-on' : 'radio-button-off'}
-                    size={21}
-                    color={selected ? Colors.primary : Colors.textMuted}
-                  />
-                  <Text style={styles.reasonOptionText}>{c.feedbackReasons[code]}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <AppInput
-            label={c.feedbackNote}
-            value={feedbackNote}
-            onChangeText={setFeedbackNote}
-            maxLength={300}
-            multiline
-          />
-          <AppButton
-            title={c.sendFeedback}
-            onPress={() => void submitFeedback()}
-            loading={actions.action.isPending}
-          />
-          <AppButton
-            title={c.closeFeedback}
-            variant="ghost"
-            onPress={() => {
-              setFeedbackAction(null);
-              setFeedbackReason(null);
-              setFeedbackNote('');
-            }}
-          />
-        </View>
       ) : null}
       {canCustomerCancel(request.status) ? (
         cancelOpen ? (
@@ -269,15 +177,22 @@ export function CustomerRescueActions({ request }: { request: RequestDetails }) 
       ) : null}
       {requiresAssistedCancellation(request.status) ? (
         <View style={styles.assistedCancelCard}>
-          <Text style={styles.noProviderTitle}>{c.cancelAfterArrivalTitle}</Text>
-          <Text style={styles.infoLabel}>{c.cancelAfterArrivalBody}</Text>
-          <AppButton
-            title={supportRequested ? c.supportRequested : c.requestDispatchSupport}
-            loading={support.isPending}
-            disabled={supportRequested}
-            onPress={() => void requestDispatchSupport()}
-          />
-          <DispatchSupportEntry />
+          <Text style={styles.noProviderTitle}>
+            {english ? 'Provider is assisting you' : 'Cứu hộ viên đang hỗ trợ bạn'}
+          </Text>
+          <Text style={styles.infoLabel}>
+            {english
+              ? 'Once the rescue provider confirms the case is completed or not completed, you will see a summary banner and can rate the provider or send a complaint to the administrator.'
+              : 'Sau khi cứu hộ viên xác nhận hoàn thành hoặc không hoàn thành ca, màn hình sẽ thông báo kết quả để bạn đánh giá hoặc gửi khiếu nại cho quản trị viên.'}
+          </Text>
+          {onReportIncident ? (
+            <AppButton
+              title={english ? 'Report an issue to admin' : 'Gửi khiếu nại cho quản trị viên'}
+              leftIcon="flag-outline"
+              variant="outline"
+              onPress={onReportIncident}
+            />
+          ) : null}
         </View>
       ) : null}
       {!cancelOpen && message ? <Text style={styles.error}>{message}</Text> : null}

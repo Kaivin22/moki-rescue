@@ -1,5 +1,5 @@
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
-import { ActivityIndicator, Text } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { NavigationCard } from '@/src/components/atoms/NavigationCard';
 import { OperatorPage } from '@/src/features/operator/OperatorPage';
@@ -24,9 +24,23 @@ const TITLES = {
   quote: ['Chi tiết báo giá', 'Quote details'],
 } as const;
 
-export function RescueSectionScreen({ section }: { section: RescueSection }) {
+export function RescueSectionScreen({
+  section,
+  embedded = false,
+  reportId,
+  onSectionChange,
+}: {
+  section: RescueSection;
+  embedded?: boolean;
+  reportId?: string;
+  onSectionChange?: (section: RescueSection, reportId?: string) => void;
+}) {
   const router = useRouter();
-  const { id = '', incidentId = '' } = useLocalSearchParams<{ id: string; incidentId?: string }>();
+  const { id = '', incidentId: routeIncidentId = '' } = useLocalSearchParams<{
+    id: string;
+    incidentId?: string;
+  }>();
+  const incidentId = reportId ?? routeIncidentId;
   const query = useRequest(id);
   const request = query.data;
   const profile = useAuthStore((s) => s.profile);
@@ -42,8 +56,8 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
         ? permissions.showIncident && (section !== 'incident-new' || role === 'customer')
         : true;
   const backToCase = () => router.replace(`/rescue/${id}`);
-  return (
-    <OperatorPage title={TITLES[section][en ? 1 : 0]} fallback={`/rescue/${id}`}>
+  const panelContent = (
+    <>
       {query.isLoading && <ActivityIndicator />}
       {query.isError && (
         <>
@@ -78,11 +92,13 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
                     : 'Đánh giá của bạn đã được lưu. Bạn có thể sửa hoặc xóa trong thời hạn cho phép.'}
                 </Text>
               )}
-              <AppButton
-                title={en ? 'Skip / return to case' : 'Bỏ qua / quay lại ca'}
-                variant="ghost"
-                onPress={backToCase}
-              />
+              {!embedded && (
+                <AppButton
+                  title={en ? 'Skip / return to case' : 'Bỏ qua / quay lại ca'}
+                  variant="ghost"
+                  onPress={backToCase}
+                />
+              )}
             </>
           )}
           {section === 'timeline' && <RescueTimeline events={request.events} />}
@@ -100,7 +116,9 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
                   ? 'Approval and rejection remain in the case action area, using the latest case status.'
                   : 'Thao tác chấp nhận/từ chối nằm ở phần xử lý ca và sử dụng trạng thái ca mới nhất.'}
               </Text>
-              <AppButton title={en ? 'Return to case actions' : 'Về phần xử lý ca'} onPress={backToCase} />
+              {!embedded && (
+                <AppButton title={en ? 'Return to case actions' : 'Về phần xử lý ca'} onPress={backToCase} />
+              )}
             </>
           )}
           {section === 'incidents' && (
@@ -109,7 +127,11 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
               {role === 'customer' && (
                 <AppButton
                   title={c.reportIncident}
-                  onPress={() => router.push(`/rescue/${id}/incident-new` as Href)}
+                  onPress={() =>
+                    onSectionChange
+                      ? onSectionChange('incident-new')
+                      : router.push(`/rescue/${id}/incident-new` as Href)
+                  }
                 />
               )}
               {!request.incidentReports.length && (
@@ -123,7 +145,11 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
                   title={c.incidentCategories[report.category]}
                   description={`${c.incidentStatuses[report.status]} · ${new Date(report.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN')}`}
                   icon="flag-outline"
-                  onPress={() => router.push(`/rescue/${id}/incidents/${report.id}` as Href)}
+                  onPress={() =>
+                    onSectionChange
+                      ? onSectionChange('incident', report.id)
+                      : router.push(`/rescue/${id}/incidents/${report.id}` as Href)
+                  }
                 />
               ))}
             </>
@@ -134,7 +160,11 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
               request={request}
               role={role}
               mode="create"
-              onSubmitted={() => router.replace(`/rescue/${id}/incidents` as Href)}
+              onSubmitted={() =>
+                onSectionChange
+                  ? onSectionChange('incidents')
+                  : router.replace(`/rescue/${id}/incidents` as Href)
+              }
             />
           )}
           {section === 'incident' &&
@@ -153,6 +183,12 @@ export function RescueSectionScreen({ section }: { section: RescueSection }) {
             ))}
         </>
       )}
+    </>
+  );
+  if (embedded) return <View style={{ gap: 16 }}>{panelContent}</View>;
+  return (
+    <OperatorPage title={TITLES[section][en ? 1 : 0]} fallback={`/rescue/${id}`}>
+      {panelContent}
     </OperatorPage>
   );
 }

@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ const COPY = {
 } as const;
 
 export default function RescueDestinationScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const requestQuery = useRequest(id);
@@ -105,7 +107,13 @@ export default function RescueDestinationScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.title} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { maxWidth: PageWidths.wide, width: '100%', alignSelf: 'center', padding: 32 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.instruction}>{editable ? c.instruction : c.unavailable}</Text>
         <View style={styles.mapWrap}>
           <MapView

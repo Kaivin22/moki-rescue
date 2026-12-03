@@ -16,6 +16,49 @@ export type RescueStatus =
   | 'cancelled'
   | 'no_provider';
 
+export interface OperatorPeriodOverview {
+  totalCases: number;
+  completedCases: number;
+  cancelledCases: number;
+  activeCases: number;
+  completionRate: number;
+  cancellationRate: number;
+  averageEtaMinutes: number | null;
+  averageRating: number | null;
+  reviewCount: number;
+  incidentCount: number;
+  openIncidents: number;
+  activeCustomers: number;
+  activeProviders: number;
+}
+
+export interface OperatorServiceBreakdown {
+  serviceCode: string;
+  serviceLabel: string;
+  iconName: string;
+  totalCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  averageEtaMinutes: number | null;
+}
+
+export interface OperatorTeamPerformance {
+  teamId: string;
+  teamName: string;
+  status: 'pending' | 'verified' | 'suspended';
+  activeProviders: number;
+  totalCases: number;
+  completedCases: number;
+  cancelledCases: number;
+  averageRating: number | null;
+  ratingCount: number;
+}
+
+export interface OperatorCancellationBreakdown {
+  code: string;
+  count: number;
+}
+
 export interface OperatorStatistics {
   period?: 'week' | 'month' | 'year';
   granularity?: 'day' | 'month';
@@ -23,8 +66,12 @@ export interface OperatorStatistics {
   fromDate: string;
   toDate: string;
   summary: { openCases: number; waitingCases: number; verifiedTeams: number; openAlerts: number };
-  daily: { date: string; count: number }[];
+  daily: { date: string; count: number; completed?: number; cancelled?: number }[];
   statuses: { status: RescueStatus; count: number }[];
+  overview?: OperatorPeriodOverview;
+  services?: OperatorServiceBreakdown[];
+  teams?: OperatorTeamPerformance[];
+  cancellations?: OperatorCancellationBreakdown[];
 }
 
 export type CancellationReasonCode =
@@ -195,6 +242,7 @@ export interface RequestDetails {
   providerName: string | null;
   providerContactPhone: string | null;
   customerContactPhone?: string | null;
+  providerWithdrawalReason?: string | null;
   providerTeamName: string | null;
   rescueVehicleLabel: string | null;
   roadDistanceM: number | null;
@@ -311,6 +359,14 @@ export interface TeamSummary {
   baseLongitude: number | null;
   baseAddress: string | null;
   shopInServiceArea: boolean;
+}
+
+export interface TeamRepresentative {
+  teamId: string;
+  userId: string | null;
+  displayName: string | null;
+  role: string | null;
+  createdAt: string | null;
 }
 
 export interface ProviderMember {
