@@ -1,7 +1,9 @@
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { Colors } from '@/src/constants/colors';
@@ -39,6 +41,7 @@ const COPY = {
     guidePhone:
       'Nếu mất quyền kiểm soát số điện thoại, hãy đăng xuất và liên hệ nhà mạng trước khi tiếp tục sử dụng.',
     privacy: 'Xem dữ liệu được xử lý',
+    changePassword: 'Đổi mật khẩu',
     signOutAll: 'Đăng xuất trên tất cả thiết bị',
     signOutAllTitle: 'Thu hồi tất cả phiên đăng nhập?',
     signOutAllBody:
@@ -71,6 +74,7 @@ const COPY = {
     guidePhone:
       'If you lose control of your phone number, sign out and contact your carrier before continuing.',
     privacy: 'View processed data',
+    changePassword: 'Change password',
     signOutAll: 'Sign out on all devices',
     signOutAllTitle: 'Revoke all sign-in sessions?',
     signOutAllBody:
@@ -118,6 +122,7 @@ function SecurityRow({
 }
 
 export default function AccountSecurityScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
@@ -128,7 +133,7 @@ export default function AccountSecurityScreen() {
   const [busy, setBusy] = useState(false);
 
   const revokeAllSessions = () =>
-    Alert.alert(c.signOutAllTitle, c.signOutAllBody, [
+    appDialog.alert(c.signOutAllTitle, c.signOutAllBody, [
       { text: c.cancel, style: 'cancel' },
       {
         text: c.signOutAll,
@@ -142,7 +147,7 @@ export default function AccountSecurityScreen() {
               await signOutEverywhere();
               router.replace('/(auth)/login');
             })
-            .catch(() => Alert.alert(c.signOutAllTitle, c.signOutAllError))
+            .catch(() => appDialog.alert(c.signOutAllTitle, c.signOutAllError))
             .finally(() => setBusy(false));
         },
       },
@@ -150,7 +155,13 @@ export default function AccountSecurityScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.hero}>
           <View style={styles.shield}>
             <Ionicons name="shield-checkmark" size={34} color={Colors.primaryDark} />
@@ -204,6 +215,11 @@ export default function AccountSecurityScreen() {
           <Guidance icon="phone-portrait-outline">{c.guidePhone}</Guidance>
         </View>
 
+        <AppButton
+          title={c.changePassword}
+          leftIcon="key-outline"
+          onPress={() => router.push('/profile/change-password')}
+        />
         <AppButton title={c.privacy} variant="outline" onPress={() => router.push('/legal/privacy')} />
         <AppButton title={c.signOutAll} variant="destructive" loading={busy} onPress={revokeAllSessions} />
         <Text style={styles.note}>{c.note}</Text>

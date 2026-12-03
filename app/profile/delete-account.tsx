@@ -1,6 +1,7 @@
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
@@ -63,9 +64,9 @@ export default function DeleteAccountScreen() {
       router.replace('/(auth)/login');
     } catch (error) {
       if (deletionAccepted) {
-        Alert.alert(c.acceptedTitle, c.signOutWarning);
+        appDialog.alert(c.acceptedTitle, c.signOutWarning);
       } else {
-        Alert.alert(c.errorTitle, error instanceof ApiClientError ? error.message : c.retry);
+        appDialog.alert(c.errorTitle, error instanceof ApiClientError ? error.message : c.retry);
       }
     } finally {
       setBusy(false);
@@ -74,7 +75,9 @@ export default function DeleteAccountScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <View style={styles.content}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { width: '100%', maxWidth: 640, alignSelf: 'center' }]}
+      >
         <View style={styles.warning}>
           <Text style={styles.warningTitle}>{c.warningTitle}</Text>
           <Text style={styles.warningBody}>{c.warningBody}</Text>
@@ -97,7 +100,7 @@ export default function DeleteAccountScreen() {
           variant="ghost"
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
         />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

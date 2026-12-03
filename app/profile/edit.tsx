@@ -1,6 +1,8 @@
+import { appDialog } from '@/src/components/atoms/ConfirmDialog';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/src/components/atoms/AppButton';
 import { AppInput } from '@/src/components/atoms/AppInput';
@@ -38,6 +40,7 @@ const COPY = {
 } as const;
 
 export default function EditProfileScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const profile = useAuthStore((state) => state.profile);
   const refreshProfile = useAuthStore((state) => state.refreshProfile);
@@ -49,20 +52,20 @@ export default function EditProfileScreen() {
   const save = async () => {
     if (busy) return;
     const normalized = name.trim().replace(/\s+/g, ' ');
-    if (!profile || normalized.length < 2) return Alert.alert(c.invalidTitle, c.invalidBody);
+    if (!profile || normalized.length < 2) return appDialog.alert(c.invalidTitle, c.invalidBody);
     const normalizedPhone = normalizeVietnamesePhone(phone);
-    if (!normalizedPhone) return Alert.alert(c.invalidTitle, c.phoneError);
+    if (!normalizedPhone) return appDialog.alert(c.invalidTitle, c.phoneError);
     setBusy(true);
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ display_name: normalized })
         .eq('id', profile.id);
-      if (error) Alert.alert(c.saveError, c.saveErrorBody);
+      if (error) appDialog.alert(c.saveError, c.saveErrorBody);
       else {
         const updated = await supabase.auth.updateUser({ data: { contact_phone: normalizedPhone } });
         if (updated.error) {
-          Alert.alert(c.saveError, c.saveErrorBody);
+          appDialog.alert(c.saveError, c.saveErrorBody);
           setBusy(false);
           return;
         }
@@ -72,7 +75,7 @@ export default function EditProfileScreen() {
         else router.replace('/(tabs)/profile');
       }
     } catch {
-      Alert.alert(c.saveError, c.saveErrorBody);
+      appDialog.alert(c.saveError, c.saveErrorBody);
     } finally {
       setBusy(false);
     }
@@ -81,7 +84,13 @@ export default function EditProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.note}>{c.note}</Text>
           <AppInput
             label={c.label}

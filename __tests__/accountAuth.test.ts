@@ -1,4 +1,12 @@
-﻿import type { User, Session } from '@supabase/supabase-js';
+import type { User, Session } from '@supabase/supabase-js';
+import {
+  contactPhone,
+  validEmail,
+  consumeAuthCode,
+  googleSignIn,
+  accountError,
+} from '@/src/features/auth/accountAuth';
+import { supabase } from '@/src/services/supabase';
 jest.mock('expo-linking', () => ({
   createURL: (path: string) => `motorescue://${path}`,
   openURL: jest.fn(),
@@ -13,14 +21,6 @@ jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('@/src/services/supabase', () => ({
   supabase: { auth: { exchangeCodeForSession: jest.fn(), signInWithOAuth: jest.fn() } },
 }));
-import {
-  contactPhone,
-  validEmail,
-  consumeAuthCode,
-  googleSignIn,
-  accountError,
-} from '@/src/features/auth/accountAuth';
-import { supabase } from '@/src/services/supabase';
 
 describe('email accounts and contact details', () => {
   it('requires a usable contact number without treating it as a verified identity', () => {

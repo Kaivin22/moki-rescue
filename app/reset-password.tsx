@@ -1,12 +1,22 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AuthField, AuthMessage, AuthShell, AuthSubmit } from '@/src/features/auth/AccountScreen';
-import { accountError, consumeAuthCode } from '@/src/features/auth/accountAuth';
+import { accountError, establishAuthCallbackSession } from '@/src/features/auth/accountAuth';
 import { useI18n } from '@/src/i18n';
 import { supabase } from '@/src/services/supabase';
 
 export default function ResetPassword() {
-  const { code } = useLocalSearchParams<{ code?: string }>(),
+  const {
+      code,
+      token_hash,
+      type,
+      error: urlError,
+    } = useLocalSearchParams<{
+      code?: string;
+      token_hash?: string;
+      type?: string;
+      error?: string;
+    }>(),
     router = useRouter(),
     en = useI18n((s) => s.language) === 'en';
   const [password, setPassword] = useState(''),
@@ -19,8 +29,12 @@ export default function ResetPassword() {
     let active = true;
     void (async () => {
       try {
-        if (!code) throw Error();
-        await consumeAuthCode(code);
+        await establishAuthCallbackSession({
+          code,
+          token_hash,
+          type: type ?? 'recovery',
+          error: urlError,
+        });
         if (active) setReady(true);
       } catch {
         if (active)
@@ -34,7 +48,7 @@ export default function ResetPassword() {
     return () => {
       active = false;
     };
-  }, [code, en]);
+  }, [code, token_hash, type, urlError, en]);
   async function save() {
     if (!ready || busy) return;
     if (password.length < 8 || password !== confirm) {

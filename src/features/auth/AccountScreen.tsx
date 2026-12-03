@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -14,8 +15,8 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AuthColors as authColors, Colors } from '@/src/constants/colors';
-import { Typography } from '@/src/constants/spacing';
+import { Colors } from '@/src/constants/colors';
+import { Radius, Shadow, Spacing, Typography } from '@/src/constants/spacing';
 import { useI18n } from '@/src/i18n';
 import { supabase } from '@/src/services/supabase';
 import { useAuthStore } from '@/src/stores/authStore';
@@ -28,41 +29,151 @@ import {
 } from './accountAuth';
 import { LEGAL_VERSION } from '@/src/features/legal/constants';
 import { DispatchSupportEntry } from '@/src/features/support/DispatchSupport';
+import { BrandLogo } from '@/src/components/atoms/BrandLogo';
+import Ferrofluid from './Ferrofluid';
 
+const authColors = {
+  background: Colors.background,
+  ink: Colors.textPrimary,
+  muted: Colors.textSecondary,
+  green: Colors.primaryDeep,
+  white: Colors.cardBg,
+  divider: Colors.border,
+};
 export { authColors };
+
+const AUTH_HIGHLIGHTS = [
+  {
+    icon: 'navigate-outline' as const,
+    vi: 'Ghép đội theo thời gian di chuyển đường thực tế tại Đà Nẵng',
+    en: 'Matched by real motorcycle road travel time in Da Nang',
+  },
+  {
+    icon: 'shield-checkmark-outline' as const,
+    vi: 'Theo dõi lộ trình, giá cơ bản và báo giá minh bạch từng bước',
+    en: 'Track route, base pricing, and quotes step by step',
+  },
+  {
+    icon: 'storefront-outline' as const,
+    vi: 'Mạng lưới cửa hàng cứu hộ xe máy xăng đã được xác minh',
+    en: 'Verified gasoline motorcycle rescue partner shops',
+  },
+];
+
 export function AuthShell({
   title,
   subtitle,
   children,
   back = true,
+  showScene = false,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   back?: boolean;
+  showScene?: boolean;
 }) {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
+  const english = useI18n((state) => state.language === 'en');
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {back && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Quay lại / Back"
-              style={styles.back}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
-            >
-              <Ionicons name="chevron-back" size={22} color={authColors.ink} />
-            </Pressable>
-          )}
-          <View style={styles.heading}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
+    <SafeAreaView style={[styles.safe, showScene && styles.safeScene, desktop && { flexDirection: 'row' }]}>
+      {showScene ? (
+        <View style={styles.ferrofluidBackdrop} pointerEvents="none">
+          <Ferrofluid
+            colors={[Colors.brandBlue, Colors.brandBlue, Colors.sky]}
+            color={Colors.primaryDeep}
+            brightness={1.35}
+            spikeHeight={1}
+            sharpness={2.5}
+            tilt={48}
+            mouseInteraction
+            clickPulse
+            transparent={false}
+          />
+        </View>
+      ) : null}
+      {!back && desktop && Platform.OS === 'web' && (
+        <View style={styles.topLeftHomeWrap}>
+          <Link
+            href="/"
+            style={StyleSheet.flatten([styles.publicHomeLink, styles.publicHomePill])}
+            accessibilityLabel={english ? 'Back to home' : 'Về trang chủ'}
+          >
+            <Ionicons name="arrow-back" size={16} /> {english ? 'Back to home' : 'Về trang chủ'}
+          </Link>
+        </View>
+      )}
+      {desktop && (
+        <View style={[styles.desktopShowcase, showScene && styles.desktopShowcaseTransparent]}>
+          <View style={styles.showcaseLogoWrap}>
+            <BrandLogo size={76} />
           </View>
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <View style={styles.showcaseBadge}>
+            <Ionicons name="location-outline" size={14} color={Colors.accent} />
+            <Text style={styles.showcaseBadgeText}>
+              {english ? 'Da Nang · Motorcycle Rescue' : 'Đà Nẵng · Cứu hộ xe máy xăng'}
+            </Text>
+          </View>
+          <Text style={styles.showcaseTitle}>Moki Rescue</Text>
+          <Text style={styles.showcaseLead}>
+            {english ? 'Peace of mind on every ride.' : 'An tâm trên mọi hành trình.'}
+          </Text>
+          <View style={styles.showcaseHighlights}>
+            {AUTH_HIGHLIGHTS.map((item) => (
+              <View key={item.icon} style={styles.showcaseItem}>
+                <View style={styles.showcaseItemIcon}>
+                  <Ionicons name={item.icon} size={18} color={Colors.accent} />
+                </View>
+                <Text style={styles.showcaseItemText}>{english ? item.en : item.vi}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+      <View style={styles.rightPane}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              styles.content,
+              desktop && { justifyContent: 'center', paddingVertical: 48, maxWidth: 520 },
+            ]}
+          >
+            {back && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Quay lại / Back"
+                style={[styles.back, Shadow.card]}
+                onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+              >
+                <Ionicons name="chevron-back" size={22} color={authColors.ink} />
+              </Pressable>
+            )}
+            {!back && !desktop && Platform.OS === 'web' && (
+              <Link
+                href="/"
+                style={StyleSheet.flatten([styles.publicHomeLink, showScene && styles.publicHomePill])}
+                accessibilityLabel={english ? 'Back to home' : 'Về trang chủ'}
+              >
+                <Ionicons name="arrow-back" size={16} /> {english ? 'Back to home' : 'Về trang chủ'}
+              </Link>
+            )}
+            <View style={[styles.formCard, (desktop || showScene) && Shadow.elevated]}>
+              <View style={styles.heading}>
+                {!desktop && (
+                  <View style={styles.mobileLogoWrap}>
+                    <BrandLogo size={76} />
+                  </View>
+                )}
+                <Text style={styles.title}>{title}</Text>
+                <Text style={styles.subtitle}>{subtitle}</Text>
+              </View>
+              {children}
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -284,7 +395,7 @@ export function AccountScreen({ mode }: { mode: 'login' | 'register' | 'forgot' 
     }
   }
   return (
-    <AuthShell title={title} subtitle={subtitle} back={mode !== 'login'}>
+    <AuthShell title={title} subtitle={subtitle} back={mode !== 'login'} showScene={mode === 'login'}>
       {mode === 'register' && (
         <AuthField
           icon="person"
@@ -360,10 +471,18 @@ export function AccountScreen({ mode }: { mode: 'login' | 'register' | 'forgot' 
       <AuthMessage text={error} error />
       <AuthMessage text={message} />
       <AuthSubmit
-        title={mode === 'forgot' ? (en ? 'Continue' : 'Tiếp tục') : title}
+        title={mode === 'forgot' ? (en ? 'Send reset link' : 'Gửi liên kết đặt lại mật khẩu') : title}
         onPress={() => void submit()}
         busy={busy}
       />
+      {mode === 'forgot' && (
+        <Text style={styles.switchText}>
+          {en ? 'Remembered your password? ' : 'Đã nhớ mật khẩu? '}
+          <Link href="/(auth)/login" replace style={styles.link}>
+            {en ? 'Back to log in' : 'Quay lại đăng nhập'}
+          </Link>
+        </Text>
+      )}
       {mode !== 'forgot' && (
         <Text style={styles.switchText}>
           {mode === 'login'
@@ -399,75 +518,163 @@ export function AccountScreen({ mode }: { mode: 'login' | 'register' | 'forgot' 
 }
 export const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safe: { flex: 1, backgroundColor: authColors.background },
+  rightPane: { flex: 1, position: 'relative', overflow: 'hidden' },
+  ferrofluidBackdrop: { ...StyleSheet.absoluteFill },
+  topLeftHomeWrap: { position: 'absolute', top: 24, left: 28, zIndex: 10 },
+  safe: { flex: 1, position: 'relative', backgroundColor: authColors.background },
+  safeScene: { backgroundColor: Colors.primaryDeep },
+  desktopShowcase: {
+    width: '46%',
+    backgroundColor: Colors.primaryDeep,
+    padding: 56,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 18,
+  },
+  desktopShowcaseTransparent: {
+    backgroundColor: 'transparent',
+  },
+  showcaseLogoWrap: {
+    alignSelf: 'center',
+    padding: 12,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.cardBg,
+  },
+  showcaseBadge: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.heroGlass,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+  },
+  showcaseBadgeText: { ...Typography.label, color: Colors.white },
+  showcaseTitle: { ...Typography.display, color: Colors.white, textAlign: 'center' },
+  showcaseLead: { ...Typography.h3, color: Colors.heroSubtext, textAlign: 'center' },
+  showcaseHighlights: { gap: 14, marginTop: 12, width: '100%', maxWidth: 420 },
+  showcaseItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.heroGlass,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+  },
+  showcaseItemIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.heroGlass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  showcaseItemText: { ...Typography.body, color: Colors.white, flex: 1 },
   content: {
     flexGrow: 1,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingTop: 20,
     paddingBottom: 40,
     gap: 16,
+  },
+  formCard: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    gap: 14,
+  },
+  mobileLogoWrap: {
+    alignSelf: 'center',
+    padding: 10,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.primarySoft,
   },
   back: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'white',
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heading: { marginTop: 32, marginBottom: 24, gap: 12 },
+  heading: { marginTop: 4, marginBottom: 8, gap: 10 },
+  publicHomeLink: { ...Typography.bodyBold, minHeight: 44, paddingVertical: 10, color: Colors.primary },
+  publicHomePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.overlayLight,
+    color: Colors.primaryDeep,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
   title: { ...Typography.h1, textAlign: 'center', color: authColors.ink },
-  subtitle: { ...Typography.caption, textAlign: 'center', color: authColors.muted },
+  subtitle: { ...Typography.body, textAlign: 'center', color: authColors.muted },
   field: {
-    minHeight: 56,
-    borderRadius: 28,
-    backgroundColor: 'white',
-    paddingLeft: 20,
+    minHeight: 54,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingLeft: 16,
     paddingRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   input: {
     ...Typography.body,
     flex: 1,
     minWidth: 0,
-    minHeight: 56,
+    minHeight: 54,
     color: authColors.ink,
-    paddingVertical: 14,
+    paddingVertical: 12,
   },
   eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   submit: {
     minHeight: 52,
-    borderRadius: 28,
+    borderRadius: Radius.lg,
     backgroundColor: authColors.green,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
-    marginTop: 8,
+    marginTop: 6,
   },
-  submitText: { ...Typography.bodyBold, color: 'white', textAlign: 'center' },
-  forgot: { ...Typography.caption, color: authColors.ink, textAlign: 'right', minHeight: 44, paddingTop: 12 },
-  message: { ...Typography.caption, color: authColors.green },
-  switchText: { ...Typography.caption, textAlign: 'center', color: authColors.muted, marginVertical: 8 },
-  link: { ...Typography.caption, color: authColors.green, textDecorationLine: 'underline' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  submitText: { ...Typography.bodyBold, color: Colors.white, textAlign: 'center' },
+  forgot: { ...Typography.caption, color: Colors.primary, textAlign: 'right', minHeight: 44, paddingTop: 12 },
+  message: { ...Typography.caption, color: Colors.primary },
+  switchText: { ...Typography.caption, textAlign: 'center', color: authColors.muted, marginVertical: 6 },
+  link: { ...Typography.caption, color: Colors.primary, textDecorationLine: 'underline' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
   line: { flex: 1, height: 1, backgroundColor: authColors.divider },
   google: {
-    alignSelf: 'center',
-    borderRadius: 28,
-    backgroundColor: 'white',
+    alignSelf: 'stretch',
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
     minHeight: 52,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
   },
   googleText: { ...Typography.bodyBold, color: authColors.ink },
   consent: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 },
   consentText: { ...Typography.caption, color: authColors.muted, flex: 1 },
-  legal: { flexDirection: 'row', justifyContent: 'center', gap: 24, paddingVertical: 12 },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: 24, paddingVertical: 8 },
 });

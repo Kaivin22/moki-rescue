@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
@@ -17,6 +18,7 @@ import {
   type PushRegistrationStatus,
 } from '@/src/features/notifications/pushNotifications';
 import { rescueKeys } from '@/src/features/rescue/hooks/useRescueQueries';
+import { browserLocationGuidance } from '@/src/features/location/locationSettings';
 
 const COPY = {
   vi: {
@@ -66,6 +68,7 @@ const COPY = {
 } as const;
 
 export default function SettingsScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const { language, setLanguage } = useI18n();
   const profile = useAuthStore((state) => state.profile);
@@ -132,19 +135,31 @@ export default function SettingsScreen() {
   };
 
   const manageLocation = async () => {
+    if (Platform.OS === 'web') {
+      setMessage(browserLocationGuidance(language === 'en'));
+      return;
+    }
     setMessage(null);
     try {
       if (!permission || permission === Location.PermissionStatus.UNDETERMINED) {
         const result = await Location.requestForegroundPermissionsAsync();
         setPermission(result.status);
-      } else if (Platform.OS !== 'web') await Linking.openSettings();
+      } else await Linking.openSettings();
     } catch {
       setMessage(c.locationSettingsError);
     }
   };
 
   const manageNotifications = async () => {
-    if (pushStatus === 'denied' && Platform.OS !== 'web') {
+    if (Platform.OS === 'web') {
+      setMessage(
+        language === 'en'
+          ? 'Read case updates in Notifications. Native push notifications require the installed mobile app.'
+          : 'Xem cập nhật ca tại mục Thông báo. Thông báo đẩy trên điện thoại cần app đã cài.',
+      );
+      return;
+    }
+    if (pushStatus === 'denied') {
       await Linking.openSettings().catch(() => setPushStatus('unavailable'));
       return;
     }
@@ -154,7 +169,12 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+      >
         {message ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {message}
@@ -207,7 +227,13 @@ export default function SettingsScreen() {
           >
             <View style={styles.flex}>
               <Text style={styles.rowTitle}>{c.notifications}</Text>
-              <Text style={styles.rowSub}>{c.push[pushStatus]}</Text>
+              <Text style={styles.rowSub}>
+                {Platform.OS === 'web'
+                  ? language === 'en'
+                    ? 'Read updates in the notification inbox'
+                    : 'Xem cập nhật ở mục Thông báo'
+                  : c.push[pushStatus]}
+              </Text>
             </View>
             <Ionicons name="notifications-outline" size={20} color={Colors.primary} />
           </Pressable>

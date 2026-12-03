@@ -56,14 +56,61 @@ export function consumeAuthCode(code: string) {
   }
   return pending;
 }
+function readWebHashParams(): URLSearchParams | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location?.hash) return null;
+  const raw = window.location.hash.replace(/^#/, '');
+  return raw ? new URLSearchParams(raw) : null;
+}
+export async function establishAuthCallbackSession(params: {
+  code?: string;
+  token_hash?: string;
+  type?: string;
+  error?: string;
+}) {
+  if (params.error) throw new Error(params.error);
+  if (params.code) {
+    await consumeAuthCode(params.code);
+    return;
+  }
+  if (params.token_hash) {
+    const otpType = (params.type === 'recovery' ? 'recovery' : 'email') as 'recovery' | 'email';
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: params.token_hash,
+      type: otpType,
+    });
+    if (error) throw error;
+    return;
+  }
+  const hash = readWebHashParams();
+  const accessToken = hash?.get('access_token');
+  const refreshToken = hash?.get('refresh_token');
+  if (accessToken && refreshToken) {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) throw error;
+    return;
+  }
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) throw new Error('MISSING_AUTH_SESSION');
+}
 export function accountError(error: unknown, en = false) {
   const code = (error as { code?: string })?.code;
   if (code === 'provider_disabled')
     return en
-      ? 'Google sign-in has not been configured yet. Use email for now.'
-      : 'Đăng nhập Google chưa được cấu hình. Bạn có thể dùng email trước.';
+      ? 'Google sign-in has not been configured yet in Supabase. Enable Google provider in Supabase Authentication settings.'
+      : 'Đăng nhập Google chưa được cấu hình trên Supabase. Hãy bật nhà cung cấp Google trong mục Authentication của Supabase.';
   if (code === 'invalid_credentials')
     return en ? 'Incorrect email or password.' : 'Email hoặc mật khẩu chưa đúng.';
+  if (code === 'same_password')
+    return en
+      ? 'New password must be different from your current password.'
+      : 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+  if (code === 'weak_password')
+    return en
+      ? 'Password is too weak. Use at least 8 characters with letters and numbers.'
+      : 'Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự gồm chữ và số.';
   if (code === 'email_not_confirmed')
     return en ? 'Confirm your email before signing in.' : 'Hãy xác nhận email trước khi đăng nhập.';
   if (code === 'user_already_exists' || code === 'email_exists')

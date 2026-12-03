@@ -1,4 +1,5 @@
 import { Redirect, Stack, useSegments } from 'expo-router';
+import { Platform } from 'react-native';
 import { useHasAppAccess } from '@/src/features/auth/access';
 import { useAuthStore } from '@/src/stores/authStore';
 
@@ -7,7 +8,7 @@ export default function AuthLayout() {
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const segments = useSegments();
-  if (hasAccess) return <Redirect href="/(tabs)" />;
+  if (hasAccess) return <Redirect href={Platform.OS === 'web' ? '/' : '/(tabs)'} />;
   if (user && profile?.is_active && !segments.includes('complete-profile'))
     return <Redirect href="/(auth)/complete-profile" />;
   return (
