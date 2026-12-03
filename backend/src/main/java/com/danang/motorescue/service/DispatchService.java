@@ -504,7 +504,9 @@ public class DispatchService {
                     SET status = 'no_provider', routing_status = ?
                     WHERE rr.id = ? AND rr.status = 'searching' AND rr.version = ?
                       AND COALESCE((SELECT MAX(event.created_at) FROM public.request_status_events event
-                                    WHERE event.request_id = rr.id AND event.to_status = 'searching'), rr.requested_at)
+                                    WHERE event.request_id = rr.id
+                                      AND event.to_status = 'searching'
+                                      AND (event.from_status IS NULL OR event.from_status <> 'offered')), rr.requested_at)
                           <= statement_timestamp() - (? * INTERVAL '1 second')
                     RETURNING customer_id
                     """, rs -> rs.next() ? rs.getObject(1, UUID.class) : null,

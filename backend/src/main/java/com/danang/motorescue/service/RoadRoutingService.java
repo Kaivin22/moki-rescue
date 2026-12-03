@@ -20,6 +20,7 @@ public class RoadRoutingService {
     public record RoadRoute(int distanceMeters, int durationSeconds, List<RoadPoint> coordinates) {}
 
     private static final Logger log = LoggerFactory.getLogger(RoadRoutingService.class);
+    private static final double MAX_NEAREST_SNAP_METERS = 150.0;
     private final RestClient client;
     private final RoutingProperties properties;
 
@@ -35,6 +36,57 @@ public class RoadRoutingService {
     public Optional<RoadRoute> routeWithGeometry(
             double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
         return requestRoute(fromLatitude, fromLongitude, toLatitude, toLongitude, true);
+    }
+
+    /**
+     * Snaps an indoor or off-road GPS coordinate onto the nearest drivable road
+     * segment via OSRM Nearest so dispatch routing and turn-by-turn navigation
+     * do not fail when the user is inside a building or alley.
+     */
+    public Optional<RoadPoint> nearestRoad(double latitude, double longitude) {
+        if (!properties.isConfigured()) return Optional.empty();
+        String coordinate = String.format(Locale.US, "%.6f,%.6f", longitude, latitude);
+        String url = properties.motorbikeBaseUrl() + "/nearest/v1/" + properties.profile()
+                + "/" + coordinate + "?number=1";
+        try {
+            JsonNode body = client.get().uri(url).retrieve().body(JsonNode.class);
+            if (body == null || !"Ok".equals(body.path("code").asText())) {
+                return Optional.empty();
+            }
+            JsonNode waypoints = body.path("waypoints");
+            if (!waypoints.isArray() || waypoints.isEmpty()) {
+                return Optional.empty();
+            }
+            JsonNode waypoint = waypoints.get(0);
+            JsonNode distanceNode = waypoint.path("distance");
+            if (distanceNode.isNumber()) {
+                double snapDistance = distanceNode.asDouble();
+                if (!Double.isFinite(snapDistance) || snapDistance > MAX_NEAREST_SNAP_METERS) {
+                    log.debug("Skipping nearest-road snap ({}m exceeds {}m cap)", snapDistance, MAX_NEAREST_SNAP_METERS);
+                    return Optional.empty();
+                }
+            }
+            JsonNode location = waypoint.path("location");
+            if (!location.isArray() || location.size() < 2) {
+                return Optional.empty();
+            }
+            JsonNode lonNode = location.get(0);
+            JsonNode latNode = location.get(1);
+            if (!lonNode.isNumber() || !latNode.isNumber()) {
+                return Optional.empty();
+            }
+            double snappedLon = lonNode.asDouble();
+            double snappedLat = latNode.asDouble();
+            if (!Double.isFinite(snappedLat) || !Double.isFinite(snappedLon)
+                    || snappedLat < -90 || snappedLat > 90
+                    || snappedLon < -180 || snappedLon > 180) {
+                return Optional.empty();
+            }
+            return Optional.of(new RoadPoint(snappedLat, snappedLon));
+        } catch (RestClientException ex) {
+            log.warn("Nearest road snapping unavailable ({})", ex.getClass().getSimpleName());
+            return Optional.empty();
+        }
     }
 
     /**

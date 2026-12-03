@@ -15,7 +15,7 @@ class GasolineRescueScopeTest {
     private final Actor admin = new Actor(UUID.randomUUID(), "Admin", "admin", "vi");
     // No DB, OSRM or transaction dependencies: rejection must happen before any of them is used.
     private final RescueCreationService creation = new RescueCreationService(
-            null, null, null, null, null, null, new RescueRequestAccess(null));
+            null, null, null, null, null, null, new RescueRequestAccess(null), null);
 
     @Test void rejectsElectricAndUnidentifiedVehiclesForEveryCurrentService() {
         for (String vehicle : List.of("electric", "unknown")) {

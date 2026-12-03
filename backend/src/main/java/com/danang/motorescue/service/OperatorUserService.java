@@ -23,7 +23,12 @@ public class OperatorUserService {
         this.jdbc = jdbc; this.transactions = transactions; this.auth = auth; this.audit = audit;
     }
     public UserPage list(Actor actor, String filter, String search, int offset) {
+        return list(actor, filter, search, offset, "all");
+    }
+    public UserPage list(Actor actor, String filter, String search, int offset, String role) {
         requireAdmin(actor);
+        if (!Set.of("all", "customer", "provider", "admin").contains(role))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_USER_FILTER", "Vai trò không hợp lệ.");
         if (!Set.of("all", "pending", "active", "rejected").contains(filter) || offset < 0 || offset > 100000)
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_USER_FILTER", "Bộ lọc tài khoản không hợp lệ.");
         String query = search == null ? "" : search.trim();
@@ -32,9 +37,10 @@ public class OperatorUserService {
         var rows = jdbc.query("""
             SELECT * FROM public.api_operator_users(?)
             WHERE (? = 'all' OR member_status = ?)
+              AND (? = 'all' OR role = ?)
               AND (? = '' OR strpos(lower(display_name || ' ' || COALESCE(email,'') || ' ' || COALESCE(contact_phone,'')), lower(?)) > 0)
             ORDER BY lower(display_name), user_id LIMIT 31 OFFSET ?
-            """, this::map, actor.id(), filter, filter, query, query, offset);
+            """, this::map, actor.id(), filter, filter, role, role, query, query, offset);
         return new UserPage(List.copyOf(rows.subList(0, Math.min(30, rows.size()))), rows.size() > 30, offset);
     }
     public User detail(Actor actor, UUID id) {
@@ -50,6 +56,9 @@ public class OperatorUserService {
             lock(id);
             User previous = detail(actor, id);
             checkVersion(previous.version(), input.version());
+            if ("admin".equals(previous.role()) && previous.accountActive() != input.accountActive())
+                throw new ApiException(HttpStatus.CONFLICT, "ADMIN_ACCOUNT_PROTECTED",
+                        "Quản lý quyền quản trị tại mục Phân quyền quản trị.");
             String phone = input.contactPhone() == null ? "" : input.contactPhone().trim();
             if ("provider".equals(previous.role()) && previous.teamId() != null && phone.isEmpty())
                 throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ACCOUNT_PHONE", "Cứu hộ viên cần số điện thoại liên hệ.");
@@ -87,6 +96,9 @@ public class OperatorUserService {
             lock(id);
             User previous = detail(actor, id);
             checkVersion(previous.version(), version);
+            if ("admin".equals(previous.role()))
+                throw new ApiException(HttpStatus.CONFLICT, "ADMIN_ACCOUNT_PROTECTED",
+                        "Không xóa tài khoản quản trị ở đây. Hãy xử lý quyền quản trị trước.");
             requireNotRepresentative(id);
             requireNoWork(id);
             jdbc.update("UPDATE public.profiles SET deleted_at = NOW(), deletion_requested_at = COALESCE(deletion_requested_at,NOW()), is_active = FALSE WHERE id = ?", id);

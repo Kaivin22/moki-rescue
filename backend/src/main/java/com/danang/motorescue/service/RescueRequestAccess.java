@@ -3,6 +3,7 @@ package com.danang.motorescue.service;
 import static com.danang.motorescue.service.RescueJdbcSupport.getBoolean;
 import static com.danang.motorescue.service.RescueJdbcSupport.getDouble;
 import static com.danang.motorescue.service.RescueJdbcSupport.getInteger;
+import static com.danang.motorescue.service.RescueJdbcSupport.getLong;
 
 import com.danang.motorescue.service.ActorService.Actor;
 import com.danang.motorescue.web.ApiException;
@@ -105,7 +106,7 @@ class RescueRequestAccess {
                 rs.getString("routing_status"), rs.getString("location_precision"),
                 rs.getString("cancellation_code"), rs.getString("cancellation_stage"),
                 rs.getString("cancellation_reason"), rs.getBoolean("is_late_cancellation"),
-                getBoolean(rs, "provider_near_pickup_on_cancel"), rs.getInt("version"),
+                getBoolean(rs, "provider_near_pickup_on_cancel"), getLong(rs, "base_price_vnd"), rs.getInt("version"),
                 rs.getTimestamp("requested_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
     }
 }

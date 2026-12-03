@@ -35,6 +35,13 @@ class OperatorStatisticsServiceTest {
         assertThatThrownBy(() -> OperatorStatisticsService.range("year", 1999, null, today)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> OperatorStatisticsService.range("year", 2099, null, today)).isInstanceOf(ApiException.class);
     }
+    @Test void computesRoundedPercentagesSafely() {
+        assertThat(OperatorStatisticsService.percentage(0, 0)).isEqualTo(0.0);
+        assertThat(OperatorStatisticsService.percentage(3, 0)).isEqualTo(0.0);
+        assertThat(OperatorStatisticsService.percentage(2, 3)).isEqualTo(66.7);
+        assertThat(OperatorStatisticsService.percentage(10, 10)).isEqualTo(100.0);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"customer", "provider"})
     void rejectsOtherRolesBeforeReadingStatistics(String role) {

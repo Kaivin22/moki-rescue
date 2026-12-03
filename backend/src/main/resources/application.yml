@@ -64,7 +64,7 @@ app:
     late-cancellation-cooldown: ${LATE_CANCELLATION_COOLDOWN:24h}
     cancellation-evidence-max-age: ${CANCELLATION_EVIDENCE_MAX_AGE:5m}
     arrival-proximity-meters: ${ARRIVAL_PROXIMITY_METERS:150}
-    customer-gps-max-accuracy-meters: ${CUSTOMER_GPS_MAX_ACCURACY_METERS:200}
+    customer-gps-max-accuracy-meters: ${CUSTOMER_GPS_MAX_ACCURACY_METERS:1000}
     review-window: ${REVIEW_WINDOW:30d}
   case-lifecycle:
     assigned-start-timeout: ${ASSIGNED_START_TIMEOUT:10m}
@@ -86,12 +86,12 @@ app:
   routing:
     motorbike-base-url: ${OSRM_MOTORBIKE_BASE_URL}
     profile: ${OSRM_PROFILE:driving}
-    max-snap-radius-meters: ${OSRM_MAX_SNAP_RADIUS_METERS:750}
+    max-snap-radius-meters: ${OSRM_MAX_SNAP_RADIUS_METERS:2000}
     table-batch-size: ${OSRM_TABLE_BATCH_SIZE:80}
   matching:
     search-wait-seconds: ${MATCHING_SEARCH_WAIT_SECONDS:120}
     provider-location-max-age-seconds: ${PROVIDER_LOCATION_MAX_AGE_SECONDS:180}
-    provider-location-max-accuracy-meters: ${PROVIDER_LOCATION_MAX_ACCURACY_METERS:150}
+    provider-location-max-accuracy-meters: ${PROVIDER_LOCATION_MAX_ACCURACY_METERS:1000}
     expiry-scan-interval-ms: ${MATCHING_EXPIRY_SCAN_INTERVAL_MS:15000}
   push:
     expo-url: ${EXPO_PUSH_URL:https://exp.host/--/api/v2/push/send}

@@ -17,8 +17,9 @@ public class OperatorUserController {
     public OperatorUserController(ActorService actors, OperatorUserService users) { this.actors=actors; this.users=users; }
     @GetMapping
     public UserPage list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue="all") String filter,
-            @RequestParam(defaultValue="") String search, @RequestParam(defaultValue="0") int offset) {
-        return users.list(actors.requireRole(jwt,"admin"), filter, search, offset);
+            @RequestParam(defaultValue="") String search, @RequestParam(defaultValue="0") int offset,
+            @RequestParam(defaultValue="all") String role) {
+        return users.list(actors.requireRole(jwt,"admin"), filter, search, offset, role);
     }
     @GetMapping("/{id}")
     public User detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) { return users.detail(actors.requireRole(jwt,"admin"),id); }

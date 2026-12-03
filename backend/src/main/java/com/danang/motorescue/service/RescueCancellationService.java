@@ -47,7 +47,10 @@ public class RescueCancellationService {
                     "searching", "offered", "assigned", "en_route", "awaiting_arrival_confirmation",
                     "no_provider", "needs_dispatch"
             ).contains(current.status());
-            case "provider" -> false;
+            case "provider" -> actor.id().equals(current.assignedProviderId()) && List.of(
+                    "arrived", "diagnosing", "awaiting_quote", "quote_approved",
+                    "repairing", "transporting", "awaiting_completion"
+            ).contains(current.status());
             case "admin" -> active;
             default -> false;
         };
@@ -112,8 +115,15 @@ public class RescueCancellationService {
                 FROM public.rescue_requests request
                 LEFT JOIN LATERAL (
                   SELECT latitude, longitude, accuracy_m, recorded_at
-                  FROM public.provider_location_checkpoints
-                  WHERE request_id = request.id
+                  FROM (
+                    SELECT latitude, longitude, accuracy_m, recorded_at
+                    FROM public.provider_live_locations
+                    WHERE request_id = request.id
+                    UNION ALL
+                    SELECT latitude, longitude, accuracy_m, recorded_at
+                    FROM public.provider_location_checkpoints
+                    WHERE request_id = request.id
+                  ) evidence
                   ORDER BY recorded_at DESC
                   LIMIT 1
                 ) checkpoint ON TRUE

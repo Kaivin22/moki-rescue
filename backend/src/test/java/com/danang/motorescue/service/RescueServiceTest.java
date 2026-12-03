@@ -111,7 +111,7 @@ class RescueServiceTest {
         private UUID idempotencyKey;
 
         private RecordingCreationService(List<String> calls, UUID result) {
-            super(null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null);
             this.calls = calls;
             this.result = result;
         }

@@ -55,17 +55,41 @@ public class RescueLifecycleService {
             int updated = jdbc.update("""
                     UPDATE public.rescue_requests rr
                     SET status = 'searching', routing_status = 'pending',
-                        customer_retry_count = customer_retry_count + 1,
-                        last_customer_retry_at = NOW()
+                        customer_retry_count = CASE
+                          WHEN rr.status = 'no_provider' THEN customer_retry_count + 1
+                          ELSE customer_retry_count
+                        END,
+                        last_customer_retry_at = CASE
+                          WHEN rr.status = 'no_provider' THEN NOW()
+                          ELSE last_customer_retry_at
+                        END
                     FROM public.service_types service
-                    WHERE rr.id = ? AND rr.customer_id = ? AND rr.status = 'no_provider'
+                    WHERE rr.id = ? AND rr.customer_id = ?
                       AND service.code = rr.service_code AND service.is_active
-                      AND rr.customer_retry_count < ?
-                      AND (rr.last_customer_retry_at IS NULL
-                        OR rr.last_customer_retry_at < NOW() - (? * INTERVAL '1 second'))
+                      AND (
+                        (rr.status = 'no_provider'
+                          AND rr.customer_retry_count < ?
+                          AND (rr.last_customer_retry_at IS NULL
+                            OR rr.last_customer_retry_at < NOW() - (? * INTERVAL '1 second')))
+                        OR (rr.status = 'needs_dispatch'
+                          AND EXISTS (
+                            SELECT 1 FROM public.case_attention_flags flag
+                            WHERE flag.request_id = rr.id
+                              AND flag.code = 'provider_withdrew'
+                              AND flag.status = 'open'
+                          ))
+                      )
                     """, requestId, actor.id(), lifecyclePolicy.maxCustomerRetries(),
                     lifecyclePolicy.customerRetryCooldown().toSeconds());
-            if (updated > 0) audit.record(actor.id(), "dispatch.customer_retry", "rescue_request", requestId);
+            if (updated > 0) {
+                jdbc.update("""
+                        UPDATE public.case_attention_flags
+                        SET status = 'resolved', resolved_at = NOW(),
+                            resolution_note = 'Khách hàng đã chọn tìm cứu hộ viên khác.'
+                        WHERE request_id = ? AND code = 'provider_withdrew' AND status = 'open'
+                        """, requestId);
+                audit.record(actor.id(), "dispatch.customer_retry", "rescue_request", requestId);
+            }
             return updated;
         });
         if (changed == 0) {
@@ -88,9 +112,8 @@ public class RescueLifecycleService {
         if (feedbackAction) validateFeedback(input.action(), input.reasonCode(), input.note());
         String next;
         String nextWorkType = current.workType();
-        if ("request_completion".equals(input.action()) && "diagnosing".equals(current.status())) {
-            if (current.serviceRequiresQuote()) throw access.invalidAction();
-            nextWorkType = "repair";
+        if ("request_completion".equals(input.action()) && nextWorkType == null) {
+            nextWorkType = current.serviceRequiresDestination() ? "transport" : "repair";
         }
         if ("start_work".equals(input.action())) {
             if (!"provider".equals(actor.role())) {

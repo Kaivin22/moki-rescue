@@ -196,8 +196,11 @@ public class PartnerEnrollmentService {
                 jdbc.update("UPDATE public.team_invitations SET status='revoked',answered_at=NOW() WHERE invitee_id=? AND id<>? AND status='pending'", actor.id(), id);
             } else if (!"declined".equals(decision)) throw conflict("Quyết định không hợp lệ.");
             jdbc.update("UPDATE public.team_invitations SET status=?,answered_at=NOW() WHERE id=?", decision, id);
-            UUID representative = jdbc.queryForObject("SELECT user_id FROM public.team_representatives WHERE team_id=?", UUID.class, teamId);
-            notify(representative, "Phản hồi lời mời", actor.displayName() + ("accepted".equals(decision) ? " đã tham gia cửa hàng." : " đã từ chối lời mời."), "shop", teamId, "team.answer:" + id);
+            var representatives = jdbc.query("SELECT user_id FROM public.team_representatives WHERE team_id=?",
+                    (rs, n) -> rs.getObject(1, UUID.class), teamId);
+            if (!representatives.isEmpty()) {
+                notify(representatives.getFirst(), "Phản hồi lời mời", actor.displayName() + ("accepted".equals(decision) ? " đã tham gia cửa hàng." : " đã từ chối lời mời."), "shop", teamId, "team.answer:" + id);
+            }
             audit.record(actor.id(), "team.invitation." + decision, "team_invitation", id);
         });
     }

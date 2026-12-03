@@ -33,6 +33,8 @@ public class HealthController {
                       AND to_regclass('public.user_notifications') IS NOT NULL
                       AND to_regclass('public.support_tickets') IS NOT NULL
                       AND to_regclass('public.support_messages') IS NOT NULL
+                      AND to_regclass('public.support_contact_settings') IS NOT NULL
+                      AND to_regclass('public.notification_section_reads') IS NOT NULL
                       AND to_regclass('public.announcements') IS NOT NULL
                       AND to_regclass('public.team_working_hours') IS NOT NULL
                       AND to_regclass('public.provider_live_locations') IS NOT NULL

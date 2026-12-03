@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ProviderService {
     private record AcceptedOffer(UUID requestId, UUID customerId) {}
     private record Withdrawal(UUID requestId, UUID customerId, String previousStatus, String nextStatus) {}
+    private record DepartureFix(double latitude, double longitude, Timestamp expiresAt) {}
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final DispatchService dispatch;
@@ -34,6 +36,7 @@ public class ProviderService {
     private final QualityProperties qualityPolicy;
     private final MatchingProperties matching;
     private final ServiceAreaService serviceArea;
+    private final RoadRoutingService roadRouting;
     private static final Duration GPS_READINESS_DURATION = Duration.ofMinutes(15);
 
     public ProviderService(
@@ -43,6 +46,20 @@ public class ProviderService {
             AuditService audit,
             PushNotificationService push,
             QualityProperties qualityPolicy, MatchingProperties matching, ServiceAreaService serviceArea) {
+        this(jdbc, transactions, dispatch, audit, push, qualityPolicy, matching, serviceArea, null);
+    }
+
+    @Autowired
+    public ProviderService(
+            JdbcTemplate jdbc,
+            TransactionTemplate transactions,
+            DispatchService dispatch,
+            AuditService audit,
+            PushNotificationService push,
+            QualityProperties qualityPolicy,
+            MatchingProperties matching,
+            ServiceAreaService serviceArea,
+            RoadRoutingService roadRouting) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.dispatch = dispatch;
@@ -51,6 +68,7 @@ public class ProviderService {
         this.qualityPolicy = qualityPolicy;
         this.matching = matching;
         this.serviceArea = serviceArea;
+        this.roadRouting = roadRouting;
     }
 
     public ProviderStatusResponse status(Actor actor) {
@@ -151,7 +169,7 @@ public class ProviderService {
         }
         // Clients predating departureMode sometimes supplied GPS even for a shop shift.
         boolean useGps = input.available() && "current".equals(input.departureMode());
-        Timestamp expiresAt = useGps ? validateDeparture(input) : null;
+        DepartureFix departure = useGps ? validateDeparture(input) : null;
         int changed;
         try {
             changed = transactions.execute(status -> {
@@ -180,8 +198,11 @@ public class ProviderService {
                         WHERE pm.user_id = ? AND team.id = pm.team_id
                           AND (NOT ? OR (pm.status = 'active' AND team.status = 'verified'
                             AND public.api_is_in_service_area(team.base_latitude, team.base_longitude)))
-                        """, input.available(), input.available(), input.available(), useGps ? input.latitude() : null,
-                        useGps ? input.longitude() : null, useGps ? input.accuracyM() : null, expiresAt,
+                        """, input.available(), input.available(), input.available(),
+                        departure != null ? departure.latitude() : null,
+                        departure != null ? departure.longitude() : null,
+                        useGps ? input.accuracyM() : null,
+                        departure != null ? departure.expiresAt() : null,
                         actor.id(), input.available());
                 if (updated > 0) {
                     audit.record(actor.id(), input.available() ? "provider.available" : "provider.unavailable", "provider", actor.id());
@@ -197,7 +218,7 @@ public class ProviderService {
         return status(actor);
     }
 
-    private Timestamp validateDeparture(AvailabilityRequest input) {
+    private DepartureFix validateDeparture(AvailabilityRequest input) {
         Instant now = Instant.now();
         if (input.latitude() == null || input.longitude() == null || input.accuracyM() == null
                 || !Double.isFinite(input.accuracyM()) || input.accuracyM() < 0
@@ -214,12 +235,20 @@ public class ProviderService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "DEPARTURE_OUTSIDE_SERVICE_AREA",
                     "Điểm xuất phát nằm ngoài vùng cứu hộ. Hãy chọn lại khi bạn ở trong vùng phục vụ.");
         }
-        return Timestamp.from(input.recordedAt().plus(GPS_READINESS_DURATION));
+        double lat = input.latitude();
+        double lon = input.longitude();
+        if (roadRouting != null) {
+            var snapped = roadRouting.nearestRoad(lat, lon);
+            if (snapped.isPresent() && serviceArea.contains(snapped.get().latitude(), snapped.get().longitude())) {
+                lat = snapped.get().latitude();
+                lon = snapped.get().longitude();
+            }
+        }
+        return new DepartureFix(lat, lon, Timestamp.from(input.recordedAt().plus(GPS_READINESS_DURATION)));
     }
 
     public List<OfferResponse> offers(Actor actor) {
         requireProvider(actor);
-        dispatch.expireOffers();
         return jdbc.query("""
                 SELECT offer.id, offer.request_id, rr.service_code,
                        CASE WHEN ? = 'en' THEN service.label_en ELSE service.label_vi END AS service_label,
@@ -309,8 +338,7 @@ public class ProviderService {
                     """, rs -> {
                 if (!rs.next()) return null;
                 String previous = rs.getString("status");
-                String next = List.of("assigned", "en_route", "awaiting_arrival_confirmation").contains(previous)
-                        ? "searching" : "needs_dispatch";
+                String next = "assigned".equals(previous) ? "searching" : "needs_dispatch";
                 return new Withdrawal(rs.getObject("id", UUID.class), rs.getObject("customer_id", UUID.class),
                         previous, next);
             }, requestId, actor.id());
@@ -339,7 +367,8 @@ public class ProviderService {
                 jdbc.update("""
                         INSERT INTO public.case_attention_flags(request_id, code, context_note)
                         VALUES (?, 'provider_withdrew', ?)
-                        ON CONFLICT (request_id, code) WHERE status = 'open' DO NOTHING
+                        ON CONFLICT (request_id, code) WHERE status = 'open'
+                        DO UPDATE SET context_note = EXCLUDED.context_note, detected_at = NOW()
                         """, requestId, cleanReason);
             }
             jdbc.update("""
@@ -350,7 +379,11 @@ public class ProviderService {
                     """, requestId);
             audit.record(actor.id(), "request.provider_withdrew." + locked.nextStatus(),
                     "rescue_request", requestId);
-            push.notifyUser(locked.customerId(), NotificationKind.STATUS_CHANGED, locked.nextStatus(), requestId);
+            if ("needs_dispatch".equals(locked.nextStatus())) {
+                push.notifyUser(locked.customerId(), NotificationKind.NO_PROVIDER, "provider_withdrew_en_route", requestId);
+            } else {
+                push.notifyUser(locked.customerId(), NotificationKind.STATUS_CHANGED, locked.nextStatus(), requestId);
+            }
             return locked;
         });
         if (withdrawal == null) {

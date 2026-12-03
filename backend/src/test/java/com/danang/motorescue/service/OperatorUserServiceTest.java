@@ -24,7 +24,9 @@ class OperatorUserServiceTest {
     final FakeJdbc jdbc = new FakeJdbc();
     final FakeAuth auth = new FakeAuth();
     OperatorUserService service;
+    String targetRole;
     @BeforeEach void setup() {
+        targetRole="customer";
         var tx = new TransactionTemplate() {
             @Override public void executeWithoutResult(Consumer<TransactionStatus> action) {
                 action.accept(new SimpleTransactionStatus());
@@ -32,7 +34,7 @@ class OperatorUserServiceTest {
         };
         service = new OperatorUserService(jdbc,tx,auth,new AuditService(jdbc)) {
             @Override public User detail(Actor actor,UUID target) {
-                return new User(id,"Customer","old@example.com","+84900000001","customer","vi",true,"active",
+                return new User(id,"Customer","old@example.com","+84900000001",targetRole,"vi",true,"active",
                         null,null,null,null,Instant.now(),null,version);
             }
         };
@@ -41,9 +43,25 @@ class OperatorUserServiceTest {
     void rejectsNonAdminsBeforeAnyReadsOrAuthCalls(String role) {
         var actor = new Actor(UUID.randomUUID(),"Test",role,"vi");
         assertThatThrownBy(() -> service.list(actor,"all","",0)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.list(actor,"all","",0,"admin")).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> service.edit(actor,id,input(true))).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> service.delete(actor,id,version)).isInstanceOf(ApiException.class);
         assertThat(jdbc.calls).isEmpty(); assertThat(auth.called).isFalse();
+    }
+    @ParameterizedTest @ValueSource(strings={"", "owner", "support", "ADMIN"})
+    void rejectsUnknownRoleFilterBeforeReadingAccounts(String role) {
+        assertThatThrownBy(() -> service.list(admin,"all","",0,role))
+                .isInstanceOfSatisfying(ApiException.class,e -> assertThat(e.code()).isEqualTo("INVALID_USER_FILTER"));
+        assertThat(jdbc.calls).isEmpty();
+    }
+    @Test void administratorCannotBeDeletedOrDisabledThroughOrdinaryAccountManagement() {
+        targetRole="admin";
+        assertThatThrownBy(()->service.delete(admin,id,version))
+            .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("ADMIN_ACCOUNT_PROTECTED"));
+        assertThatThrownBy(()->service.edit(admin,id,input(false)))
+            .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("ADMIN_ACCOUNT_PROTECTED"));
+        assertThat(auth.called).isFalse();
+        assertThat(jdbc.calls).noneMatch(sql->sql.startsWith("UPDATE"));
     }
     @Test void staleEditCannotOverwriteNewerData() {
         assertThatThrownBy(() -> service.edit(admin,id,new Edit("Name","old@example.com","+84900000001","vi",true,"","b".repeat(32))))

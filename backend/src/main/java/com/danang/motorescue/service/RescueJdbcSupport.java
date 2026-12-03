@@ -11,6 +11,11 @@ final class RescueJdbcSupport {
         return rs.wasNull() ? null : value;
     }
 
+    static Long getLong(ResultSet rs, String column) throws SQLException {
+        long value = rs.getLong(column);
+        return rs.wasNull() ? null : value;
+    }
+
     static Double getDouble(ResultSet rs, String column) throws SQLException {
         double value = rs.getDouble(column);
         return rs.wasNull() ? null : value;

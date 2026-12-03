@@ -30,7 +30,7 @@ public record RescuePolicyProperties(
                 Duration.ofHours(1), Duration.ofHours(72));
         cancellationEvidenceMaxAge = clampMinutes(cancellationEvidenceMaxAge, Duration.ofMinutes(5), 1, 15);
         arrivalProximityMeters = Math.max(50, Math.min(arrivalProximityMeters, 500));
-        customerGpsMaxAccuracyMeters = Math.max(20, Math.min(customerGpsMaxAccuracyMeters, 500));
+        customerGpsMaxAccuracyMeters = Math.max(20, Math.min(customerGpsMaxAccuracyMeters, 1000));
         reviewWindow = clamp(reviewWindow, Duration.ofDays(30), Duration.ofDays(1), Duration.ofDays(90));
     }
 

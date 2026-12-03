@@ -8,6 +8,7 @@ import com.danang.motorescue.model.ApiModels.CreateTeamRequest;
 import com.danang.motorescue.model.ApiModels.QualityAlertSummary;
 import com.danang.motorescue.model.ApiModels.RatingSummary;
 import com.danang.motorescue.model.ApiModels.AdminRoleRequest;
+import com.danang.motorescue.model.ApiModels.TeamRepresentativeResponse;
 import com.danang.motorescue.model.ApiModels.TeamResponse;
 import com.danang.motorescue.model.ApiModels.TeamVerificationCheckResponse;
 import com.danang.motorescue.model.ApiModels.TeamVerificationResponse;
@@ -728,6 +729,80 @@ public class OperatorService {
             jdbc.update("UPDATE public.rescue_teams SET base_latitude = ?, base_longitude = ?, base_address = ? WHERE id = ?",
                     input.latitude(), input.longitude(), address, teamId);
             audit.record(actor.id(), "team.location.updated", "rescue_team", teamId);
+        });
+    }
+
+    public TeamRepresentativeResponse teamRepresentative(Actor actor, UUID teamId) {
+        requireAdmin(actor);
+        Boolean teamExists = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM public.rescue_teams WHERE id = ?)", Boolean.class, teamId);
+        if (!Boolean.TRUE.equals(teamExists)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "TEAM_NOT_FOUND", "Không tìm thấy đội cứu hộ.");
+        }
+        return jdbc.query("""
+                SELECT r.team_id, r.user_id, p.display_name, p.role, r.created_at
+                FROM public.team_representatives r
+                JOIN public.profiles p ON p.id = r.user_id
+                WHERE r.team_id = ?
+                """, rs -> rs.next()
+                ? new TeamRepresentativeResponse(
+                        rs.getObject("team_id", UUID.class),
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("display_name"),
+                        rs.getString("role"),
+                        rs.getTimestamp("created_at").toInstant())
+                : new TeamRepresentativeResponse(teamId, null, null, null, null), teamId);
+    }
+
+    public TeamRepresentativeResponse transferRepresentative(Actor actor, UUID teamId, UUID newUserId) {
+        requireAdmin(actor);
+        return transactions.execute(status -> {
+            List<UUID> teams = jdbc.query(
+                    "SELECT id FROM public.rescue_teams WHERE id = ? FOR UPDATE",
+                    (rs, row) -> rs.getObject("id", UUID.class), teamId);
+            if (teams.isEmpty()) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "TEAM_NOT_FOUND", "Không tìm thấy đội cứu hộ.");
+            }
+            String targetRole = lockActiveRole(newUserId);
+            if ("admin".equals(targetRole)) {
+                throw new ApiException(HttpStatus.CONFLICT, "REPRESENTATIVE_CONFLICT",
+                        "Tài khoản quản trị viên không thể kiêm người đại diện cửa hàng.");
+            }
+            Boolean representsOther = jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM public.team_representatives WHERE user_id = ? AND team_id <> ?)",
+                    Boolean.class, newUserId, teamId);
+            if (Boolean.TRUE.equals(representsOther)) {
+                throw new ApiException(HttpStatus.CONFLICT, "REPRESENTATIVE_CONFLICT",
+                        "Tài khoản này đang đại diện một cửa hàng khác.");
+            }
+            Boolean belongsToOther = jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM public.provider_members WHERE user_id = ? AND team_id <> ? AND status <> 'left')",
+                    Boolean.class, newUserId, teamId);
+            if (Boolean.TRUE.equals(belongsToOther)) {
+                throw new ApiException(HttpStatus.CONFLICT, "REPRESENTATIVE_CONFLICT",
+                        "Tài khoản này đang thuộc đội cứu hộ khác.");
+            }
+            jdbc.update("""
+                    INSERT INTO public.team_representatives(team_id, user_id, approved_by)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT (team_id) DO UPDATE SET
+                      user_id = EXCLUDED.user_id,
+                      approved_by = EXCLUDED.approved_by
+                    """, teamId, newUserId, actor.id());
+            audit.record(actor.id(), "team.representative.transferred", "rescue_team", teamId);
+            return jdbc.query("""
+                    SELECT r.team_id, r.user_id, p.display_name, p.role, r.created_at
+                    FROM public.team_representatives r
+                    JOIN public.profiles p ON p.id = r.user_id
+                    WHERE r.team_id = ?
+                    """, rs -> rs.next()
+                    ? new TeamRepresentativeResponse(
+                            rs.getObject("team_id", UUID.class),
+                            rs.getObject("user_id", UUID.class),
+                            rs.getString("display_name"),
+                            rs.getString("role"),
+                            rs.getTimestamp("created_at").toInstant())
+                    : new TeamRepresentativeResponse(teamId, null, null, null, null), teamId);
         });
     }
 

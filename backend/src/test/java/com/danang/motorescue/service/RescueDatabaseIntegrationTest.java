@@ -1000,7 +1000,7 @@ class RescueDatabaseIntegrationTest extends PostgisIntegrationTestSupport {
     private RescueCreationService creationService() {
         return new RescueCreationService(
                 runtimeJdbc, runtimeTransactions, creationDispatch, new ServiceAreaService(runtimeJdbc),
-                new AuditService(runtimeJdbc), rescuePolicy, new RescueRequestAccess(runtimeJdbc));
+                new AuditService(runtimeJdbc), rescuePolicy, new RescueRequestAccess(runtimeJdbc), null);
     }
 
     private RescueLifecycleService lifecycleService() {

@@ -21,6 +21,8 @@ class CommunicationIntegrationTest extends PostgisIntegrationTestSupport {
     private static JdbcTemplate owner, runtime;
     private static InboxService inbox;
     private static SupportTicketService support;
+    private static FunctionNotificationService functionNotices;
+    private static SupportContactService contact;
     private Actor customer, stranger, provider, admin;
     @BeforeAll static void prepare() {
         flywayFor(POSTGRES).migrate();
@@ -32,6 +34,8 @@ class CommunicationIntegrationTest extends PostgisIntegrationTestSupport {
         var operator = new OperatorService(runtime, null, audit, transactions, null);
         inbox = new InboxService(runtime, transactions, audit);
         support = new SupportTicketService(runtime, transactions, audit, operator);
+        functionNotices = new FunctionNotificationService(runtime);
+        contact = new SupportContactService(runtime,audit);
     }
     @BeforeEach void actors() {
         // This is the randomly named, isolated disposable fixture, not an application database.
@@ -130,6 +134,44 @@ class CommunicationIntegrationTest extends PostgisIntegrationTestSupport {
             assertThat(owner.queryForObject("SELECT has_table_privilege('authenticated', ?, 'SELECT')", Boolean.class, "public." + table)).isFalse();
             assertThat(owner.queryForObject("SELECT has_table_privilege('anon', ?, 'INSERT')", Boolean.class, "public." + table)).isFalse();
             assertThat(runtime.queryForObject("SELECT COUNT(*) FROM public." + table, Integer.class)).isNotNull();
+        }
+    }
+    @Test void visitingAFunctionClearsOnlyItsBadgeAndDoesNotSuppressInboxNotices() {
+        support.create(customer,new CreateTicket(UUID.randomUUID(),"Account help","Please help with this account issue"));
+        var snapshot=functionNotices.counts(admin);
+        assertThat(snapshot.counts()).containsEntry("support",1L);
+        assertThat(functionNotices.counts(stranger).counts()).isEmpty();
+        functionNotices.acknowledge(admin,"support",snapshot.seenThrough());
+        assertThat(functionNotices.counts(admin).counts()).doesNotContainKey("support");
+        assertThat(inbox.unread(admin).count()).isEqualTo(1);
+        support.create(customer,new CreateTicket(UUID.randomUUID(),"Another question","Please help with another account issue"));
+        assertThat(functionNotices.counts(admin).counts()).containsEntry("support",1L);
+        functionNotices.acknowledge(stranger,"support",java.time.Instant.now());
+        assertThat(functionNotices.counts(admin).counts()).containsEntry("support",1L);
+        assertThatThrownBy(()->functionNotices.acknowledge(admin,"support",java.time.Instant.now().plusSeconds(60)))
+            .isInstanceOf(ApiException.class);
+    }
+    @Test void editingAnAcknowledgedAnnouncementMakesItsFunctionBadgeVisibleAgain() {
+        UUID target=UUID.randomUUID();
+        owner.update("INSERT INTO public.user_notifications(user_id,kind,title,body,target_type,target_id,event_key) VALUES (?,'announcement','Original title','Original body','announcement',?,?)",customer.id(),target,"notice:"+target);
+        var snapshot=functionNotices.counts(customer);
+        functionNotices.acknowledge(customer,"announcements",snapshot.seenThrough());
+        assertThat(functionNotices.counts(customer).counts()).doesNotContainKey("announcements");
+        owner.update("UPDATE public.user_notifications SET body='Updated announcement' WHERE user_id=? AND target_id=?",customer.id(),target);
+        assertThat(functionNotices.counts(customer).counts()).containsEntry("announcements",1L);
+    }
+    @Test void supportContactRequiresAdminAndOptimisticVersionAndDirectoryIncludesRealAdminRole() {
+        var previous=contact.current();
+        var input=new SupportContactService.Edit("+84900000001","07:00–21:00",previous.version());
+        assertThatThrownBy(()->contact.save(customer,input)).isInstanceOf(ApiException.class);
+        var changed=contact.save(admin,input);
+        assertThat(changed.phone()).isEqualTo("+84900000001");
+        assertThat(changed.version()).isEqualTo(previous.version()+1);
+        assertThatThrownBy(()->contact.save(admin,input)).isInstanceOf(ApiException.class);
+        assertThat(runtime.queryForObject("SELECT role FROM public.api_operator_users(?) WHERE user_id=?",String.class,admin.id(),admin.id())).isEqualTo("admin");
+        for(String table:new String[]{"support_contact_settings","notification_section_reads"}){
+            assertThat(owner.queryForObject("SELECT has_table_privilege('authenticated',?,'SELECT')",Boolean.class,"public."+table)).isFalse();
+            assertThat(owner.queryForObject("SELECT has_table_privilege('anon',?,'UPDATE')",Boolean.class,"public."+table)).isFalse();
         }
     }
     private Actor actor(String role) {

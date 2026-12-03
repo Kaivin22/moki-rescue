@@ -10,9 +10,11 @@ import com.danang.motorescue.model.ApiModels.QualityReviewResponse;
 import com.danang.motorescue.model.ApiModels.ReviewVisibilityRequest;
 import com.danang.motorescue.model.ApiModels.AdminRoleRequest;
 import com.danang.motorescue.model.ApiModels.TeamCapabilitiesRequest;
+import com.danang.motorescue.model.ApiModels.TeamRepresentativeResponse;
 import com.danang.motorescue.model.ApiModels.TeamResponse;
 import com.danang.motorescue.model.ApiModels.TeamStatusRequest;
 import com.danang.motorescue.model.ApiModels.TeamVerificationResponse;
+import com.danang.motorescue.model.ApiModels.TransferRepresentativeRequest;
 import com.danang.motorescue.model.ApiModels.UpdateServiceTypeRequest;
 import com.danang.motorescue.model.ApiModels.UpdateTeamVerificationRequest;
 import com.danang.motorescue.model.ApiModels.AttentionFlagResponse;
@@ -131,6 +133,21 @@ public class OperatorController {
             @PathVariable UUID teamId,
             @Valid @RequestBody TeamStatusRequest input) {
         operator.setTeamStatus(admin(jwt), teamId, input.status());
+    }
+
+    @GetMapping("/teams/{teamId}/representative")
+    TeamRepresentativeResponse teamRepresentative(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID teamId) {
+        return operator.teamRepresentative(admin(jwt), teamId);
+    }
+
+    @PutMapping("/teams/{teamId}/representative")
+    TeamRepresentativeResponse transferRepresentative(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID teamId,
+            @Valid @RequestBody TransferRepresentativeRequest input) {
+        return operator.transferRepresentative(admin(jwt), teamId, input.userId());
     }
 
     @GetMapping("/teams/{teamId}/providers")

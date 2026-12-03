@@ -127,6 +127,13 @@ public class RescueQueryService {
                 WHERE request_id = ? AND status = 'open'
                 ORDER BY detected_at, code
                 """, (rs, rowNum) -> rs.getString("code"), requestId);
+        String providerWithdrawalReason = "needs_dispatch".equals(row.status())
+                ? jdbc.query("""
+                        SELECT context_note FROM public.case_attention_flags
+                        WHERE request_id = ? AND code = 'provider_withdrew' AND status = 'open'
+                        ORDER BY detected_at DESC LIMIT 1
+                        """, rs -> rs.next() ? rs.getString("context_note") : null, requestId)
+                : null;
 
         List<FeedbackSummary> feedback = jdbc.query("""
                 SELECT action, reason_code, note, created_at
@@ -203,13 +210,15 @@ public class RescueQueryService {
                 row.roadDistanceM(), row.etaMinutes(),
                 row.routingStatus(), maskClosedProviderLocation ? "approximate" : row.locationPrecision(),
                 maskOperationalCancellation ? null : row.cancellationCode(), row.cancellationStage(),
-                maskOperationalCancellation ? null : row.cancellationReason(),
+                // Cancellation explanations are addressed to the case participants.
+                // Internal audit/resolution notes and location evidence remain restricted above.
+                row.cancellationReason(),
                 row.lateCancellation(), staff ? row.providerNearPickupOnCancel() : null,
                 row.version(), row.requestedAt(), row.updatedAt(), providerRating, teamRating,
                 quote, review, location, providerLocationStatus, attentionCodes, feedback, incidents, events,
-                operatorResolution, jdbc.queryForObject(
-                    "SELECT base_price_vnd FROM public.rescue_requests WHERE id = ?", Long.class, requestId),
-                customerContactPhone);
+                operatorResolution, row.basePriceVnd(),
+                customerContactPhone,
+                providerWithdrawalReason);
     }
 
     public RoadRouteResponse roadRoute(Actor actor, UUID requestId) {

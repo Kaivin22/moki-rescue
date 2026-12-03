@@ -58,15 +58,15 @@ class RescueFlowTest {
         assertThat(stateUpdate).containsExactly("en_route", null, "start_trip", 0L, id, 1, provider.id(), provider.id());
         assertThat(alerts).isEqualTo(1);
     }
-    @Test void fixedServiceCanFinishAfterMeetingButQuotedServiceCannotSkipPriceApproval() {
-        var service = service("diagnosing");
+    @Test void providerCanFinishDirectlyAfterMeetingCustomerForAnyService() {
+        var quotedService = service("diagnosing");
         current = new com.fasterxml.jackson.databind.ObjectMapper().convertValue(
-                java.util.Map.of("status", "diagnosing", "serviceRequiresQuote", true), RescueRequestData.class);
-        // A quoted service cannot be marked done before a quote is approved.
-        assertThatThrownBy(() -> service.act(provider, id,
-                new StateActionRequest("request_completion", null, null, null, 1)))
-                .isInstanceOf(RuntimeException.class);
-        assertThat(writes).isZero();
+                java.util.Map.of("status", "diagnosing", "serviceRequiresQuote", true, "serviceRequiresDestination", true),
+                RescueRequestData.class);
+        quotedService.act(provider, id, new StateActionRequest("request_completion", null, null, null, 1));
+        assertThat(stateUpdate[0]).isEqualTo("completed");
+        assertThat(stateUpdate[1]).isEqualTo("transport");
+
         var fixedService = service("diagnosing");
         fixedService.act(provider, id, new StateActionRequest("request_completion", null, null, null, 1));
         assertThat(stateUpdate[0]).isEqualTo("completed");

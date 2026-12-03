@@ -180,9 +180,13 @@ public class PushNotificationService {
         if (english) {
             return switch (kind) {
                 case NEW_OFFER -> new Copy("New rescue offer", "A request matches your verified capability and service area.");
-                case NO_PROVIDER -> new Copy("No rescue team found", "No suitable partner is currently available. You can retry from request details.");
+                case NO_PROVIDER -> "provider_withdrew_en_route".equals(detail)
+                        ? new Copy("Rescue provider cancelled the trip", "The en-route provider cannot continue. Open the app to view the reason and choose your next step.")
+                        : new Copy("No rescue team found", "No suitable partner is currently available. You can retry from request details.");
                 case PROVIDER_ASSIGNED -> new Copy("Rescue provider assigned", "A provider accepted the request. You can now track it in the app.");
-                case REQUEST_CANCELLED -> new Copy("Request cancelled", "The rescue request was cancelled by " + cancelledBy(detail, true) + ".");
+                case REQUEST_CANCELLED -> "provider".equals(detail)
+                        ? new Copy("Rescue not completed", "The rescue provider marked this case as not completed. Open the case to view the reason or report an issue.")
+                        : new Copy("Request cancelled", "The rescue request was cancelled by " + cancelledBy(detail, true) + ".");
                 case STATUS_CHANGED -> new Copy("Request status changed", englishStatus(detail));
                 case QUOTE_SUBMITTED -> new Copy("New quote", "Review and approve the quote before the provider starts work.");
                 case QUOTE_DECIDED -> new Copy("Customer responded to quote", "Open the rescue request to view the decision.");
@@ -191,9 +195,13 @@ public class PushNotificationService {
         }
         return switch (kind) {
             case NEW_OFFER -> new Copy("Đề nghị cứu hộ mới", "Có một ca phù hợp với năng lực và vùng phục vụ của bạn.");
-            case NO_PROVIDER -> new Copy("Chưa tìm được đội cứu hộ", "Hiện chưa có đối tác phù hợp. Bạn có thể thử tìm lại từ chi tiết yêu cầu.");
+            case NO_PROVIDER -> "provider_withdrew_en_route".equals(detail)
+                    ? new Copy("Cứu hộ viên đã hủy chuyến", "Cứu hộ viên đang di chuyển không thể tiếp tục. Mở ứng dụng để xem lý do và chọn phương án xử lý.")
+                    : new Copy("Chưa tìm được đội cứu hộ", "Hiện chưa có đối tác phù hợp. Bạn có thể thử tìm lại từ chi tiết yêu cầu.");
             case PROVIDER_ASSIGNED -> new Copy("Đã có cứu hộ viên", "Một cứu hộ viên đã nhận ca. Bạn có thể theo dõi trong ứng dụng.");
-            case REQUEST_CANCELLED -> new Copy("Yêu cầu đã được hủy", "Ca cứu hộ đã được " + cancelledBy(detail, false) + " hủy.");
+            case REQUEST_CANCELLED -> "provider".equals(detail)
+                    ? new Copy("Ca cứu hộ không hoàn thành", "Cứu hộ viên xác nhận không thể hoàn thành ca. Mở chi tiết ca để xem lý do hoặc gửi khiếu nại.")
+                    : new Copy("Yêu cầu đã được hủy", "Ca cứu hộ đã được " + cancelledBy(detail, false) + " hủy.");
             case STATUS_CHANGED -> new Copy("Trạng thái ca đã thay đổi", vietnameseStatus(detail));
             case QUOTE_SUBMITTED -> new Copy("Có báo giá mới", "Hãy kiểm tra nội dung và xác nhận trước khi cứu hộ viên thực hiện.");
             case QUOTE_DECIDED -> new Copy("Khách đã phản hồi báo giá", "Mở ca cứu hộ để xem quyết định mới.");
@@ -219,7 +227,7 @@ public class PushNotificationService {
             case "en_route" -> "The rescue provider started travelling.";
             case "awaiting_arrival_confirmation" -> "The provider reported arrival. Check before confirming.";
             case "arrived" -> "The customer confirmed provider arrival.";
-            case "diagnosing" -> "The provider is inspecting the motorcycle.";
+            case "diagnosing" -> "The rescue provider has met you and is assisting now.";
             case "quote_approved" -> "The quote was approved. The provider must confirm before starting work.";
             case "repairing" -> "The provider started the approved repair.";
             case "transporting" -> "The provider started the approved transport.";
@@ -234,7 +242,7 @@ public class PushNotificationService {
             case "en_route" -> "Cứu hộ viên đã bắt đầu di chuyển.";
             case "awaiting_arrival_confirmation" -> "Cứu hộ viên cho biết đã đến. Hãy kiểm tra trước khi xác nhận.";
             case "arrived" -> "Khách đã xác nhận cứu hộ viên có mặt.";
-            case "diagnosing" -> "Cứu hộ viên đang kiểm tra xe.";
+            case "diagnosing" -> "Cứu hộ viên đã gặp bạn và đang tiến hành hỗ trợ.";
             case "quote_approved" -> "Báo giá đã được duyệt. Cứu hộ viên cần xác nhận trước khi bắt đầu.";
             case "repairing" -> "Cứu hộ viên đã bắt đầu công việc sửa xe được duyệt.";
             case "transporting" -> "Cứu hộ viên đã bắt đầu vận chuyển theo báo giá được duyệt.";

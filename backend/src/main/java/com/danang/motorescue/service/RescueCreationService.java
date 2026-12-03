@@ -29,6 +29,7 @@ public class RescueCreationService {
     private final AuditService audit;
     private final RescuePolicyProperties policy;
     private final RescueRequestAccess access;
+    private final RoadRoutingService roadRouting;
 
     public RescueCreationService(
             JdbcTemplate jdbc,
@@ -37,7 +38,8 @@ public class RescueCreationService {
             ServiceAreaService serviceArea,
             AuditService audit,
             RescuePolicyProperties policy,
-            RescueRequestAccess access) {
+            RescueRequestAccess access,
+            RoadRoutingService roadRouting) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.dispatch = dispatch;
@@ -45,6 +47,7 @@ public class RescueCreationService {
         this.audit = audit;
         this.policy = policy;
         this.access = access;
+        this.roadRouting = roadRouting;
     }
 
     public UUID create(Actor actor, UUID idempotencyKey, CreateRequest input) {
@@ -73,22 +76,23 @@ public class RescueCreationService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OUTSIDE_SERVICE_AREA",
                     "Vị trí hiện nằm ngoài vùng phục vụ đang vận hành.");
         }
-        validateDestinationInput(input.destinationAreaLabel(), input.destinationLatitude(),
-                input.destinationLongitude());
-        if (input.destinationLatitude() != null
-                && !serviceArea.contains(input.destinationLatitude(), input.destinationLongitude())) {
+        CreateRequest normalizedInput = snapPickupToNearestRoad(input);
+        validateDestinationInput(normalizedInput.destinationAreaLabel(), normalizedInput.destinationLatitude(),
+                normalizedInput.destinationLongitude());
+        if (normalizedInput.destinationLatitude() != null
+                && !serviceArea.contains(normalizedInput.destinationLatitude(), normalizedInput.destinationLongitude())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "DESTINATION_OUTSIDE_SERVICE_AREA",
                     "Điểm giao xe nằm ngoài vùng phục vụ đang vận hành.");
         }
-        if (input.destinationLatitude() != null
-                && distanceMeters(input.latitude(), input.longitude(), input.destinationLatitude(),
-                        input.destinationLongitude()) < 50) {
+        if (normalizedInput.destinationLatitude() != null
+                && distanceMeters(normalizedInput.latitude(), normalizedInput.longitude(),
+                        normalizedInput.destinationLatitude(), normalizedInput.destinationLongitude()) < 50) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "DESTINATION_TOO_CLOSE",
                     "Điểm giao xe phải cách điểm đón ít nhất 50 mét.");
         }
 
         Created created = transactions.execute(status -> {
-            Created result = createInTransaction(actor.id(), idempotencyKey, input);
+            Created result = createInTransaction(actor.id(), idempotencyKey, normalizedInput);
             if (result.inserted()) audit.record(actor.id(), "request.created", "rescue_request", result.id());
             return result;
         });
@@ -97,6 +101,34 @@ public class RescueCreationService {
         }
         if (created.inserted()) dispatch.match(created.id());
         return created.id();
+    }
+
+    private CreateRequest snapPickupToNearestRoad(CreateRequest input) {
+        if (roadRouting == null || !"gps".equals(input.pickupSource())) {
+            return input;
+        }
+        var snapped = roadRouting.nearestRoad(input.latitude(), input.longitude());
+        if (snapped.isEmpty()
+                || !serviceArea.contains(snapped.get().latitude(), snapped.get().longitude())) {
+            return input;
+        }
+        return new CreateRequest(
+                input.serviceCode(),
+                input.vehiclePowerType(),
+                input.vehicleDescription(),
+                input.pickupAreaLabel(),
+                input.pickupNote(),
+                snapped.get().latitude(),
+                snapped.get().longitude(),
+                input.pickupSource(),
+                input.pickupAccuracyM(),
+                input.destinationAreaLabel(),
+                input.destinationNote(),
+                input.destinationLatitude(),
+                input.destinationLongitude(),
+                input.hasInjury(),
+                input.hasImmediateHazard(),
+                input.safetyAcknowledged());
     }
 
     private Created createInTransaction(UUID customerId, UUID idempotencyKey, CreateRequest input) {

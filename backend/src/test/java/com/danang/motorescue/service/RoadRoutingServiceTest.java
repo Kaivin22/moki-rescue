@@ -74,4 +74,36 @@ class RoadRoutingServiceTest {
         assertThat(service.routeWithGeometry(16.01, 108.01, 16.02, 108.02)).isEmpty();
         server.verify();
     }
+
+    @Test
+    void snapsIndoorCoordinateToNearestDrivableRoad() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RoadRoutingService service = new RoadRoutingService(
+                builder.build(), new RoutingProperties("https://router.example", "driving", 2000, 80));
+        server.expect(requestTo(containsString("/nearest/v1/driving/108.220000,16.060000?number=1")))
+                .andRespond(withSuccess(
+                        "{\"code\":\"Ok\",\"waypoints\":[{\"location\":[108.2215,16.0612],\"distance\":85.5}]}",
+                        MediaType.APPLICATION_JSON));
+
+        RoadPoint snapped = service.nearestRoad(16.06, 108.22).orElseThrow();
+        assertThat(snapped.latitude()).isEqualTo(16.0612);
+        assertThat(snapped.longitude()).isEqualTo(108.2215);
+        server.verify();
+    }
+
+    @Test
+    void skipsNearestRoadSnapWhenCandidateRoadIsTooFarAway() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RoadRoutingService service = new RoadRoutingService(
+                builder.build(), new RoutingProperties("https://router.example", "driving", 2000, 80));
+        server.expect(requestTo(containsString("/nearest/v1/driving/108.220000,16.060000?number=1")))
+                .andRespond(withSuccess(
+                        "{\"code\":\"Ok\",\"waypoints\":[{\"location\":[108.2300,16.0700],\"distance\":850.0}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.nearestRoad(16.06, 108.22)).isEmpty();
+        server.verify();
+    }
 }

@@ -58,6 +58,6 @@ class RescueContactTest {
 
     private RescueRequestData row(UUID providerId, String status) {
         return new RescueRequestData(
-                null, null, status, null, null, null, false, false, null, null, null, null, null, 0, 0, null, null, null, null, providerId, null, null, null, null, null, null, null, null, null, null, null, false, null, 0, null, null);
+                null, null, status, null, null, null, false, false, null, null, null, null, null, 0, 0, null, null, null, null, providerId, null, null, null, null, null, null, null, null, null, null, null, false, null, null, 0, null, null);
     }
 }

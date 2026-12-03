@@ -37,6 +37,7 @@ record RescueRequestData(
         String cancellationReason,
         boolean lateCancellation,
         Boolean providerNearPickupOnCancel,
+        Long basePriceVnd,
         int version,
         Instant requestedAt,
         Instant updatedAt) {}

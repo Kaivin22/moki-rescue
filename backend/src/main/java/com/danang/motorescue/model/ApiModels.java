@@ -169,7 +169,8 @@ public final class ApiModels {
             List<StatusEvent> events,
             CaseResolutionSummary operatorResolution,
             Long basePriceVnd,
-            String customerContactPhone) {}
+            String customerContactPhone,
+            String providerWithdrawalReason) {}
 
     public record CaseResolutionSummary(String decision, String note, int requestVersion, Instant createdAt) {}
 
@@ -373,6 +374,11 @@ public final class ApiModels {
             @NotNull @Size(min = 1, max = 20) List<@Valid TeamVerificationCheckRequest> checks) {}
 
     public record TeamStatusRequest(@NotBlank @Pattern(regexp = "pending|verified|suspended") String status) {}
+
+    public record TeamRepresentativeResponse(
+            UUID teamId, UUID userId, String displayName, String role, Instant createdAt) {}
+
+    public record TransferRepresentativeRequest(@NotNull UUID userId) {}
 
     public record TeamLocationRequest(
             @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
