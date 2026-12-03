@@ -1,7 +1,8 @@
+import { AppButton } from './atoms/AppButton';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { type ErrorInfo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/src/constants/colors';
 import { Radius, Spacing, Typography } from '@/src/constants/spacing';
@@ -47,14 +48,7 @@ class ErrorBoundaryContent extends React.Component<{ children: ReactNode; goHome
               ? 'The app cannot display this screen. Your server-side request data was not deleted.'
               : 'Ứng dụng không thể hiển thị màn hình này. Dữ liệu yêu cầu trên máy chủ không bị xóa.'}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={english ? 'Go home' : 'Về trang chủ'}
-            onPress={this.reset}
-            style={styles.button}
-          >
-            <Text style={styles.buttonText}>{english ? 'Go home' : 'Về trang chủ'}</Text>
-          </Pressable>
+          <AppButton title={english ? 'Go home' : 'Về trang chủ'} onPress={this.reset} />
         </View>
       </SafeAreaView>
     );

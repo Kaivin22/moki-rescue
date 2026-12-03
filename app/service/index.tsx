@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -43,6 +44,7 @@ const COPY = {
 } as const;
 
 export default function ServiceCatalogScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const services = useServiceTypes();
   const c = useCopy(COPY);
@@ -50,7 +52,13 @@ export default function ServiceCatalogScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.header} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.title}>{c.title}</Text>
         <Text style={styles.subtitle}>{c.subtitle}</Text>
 

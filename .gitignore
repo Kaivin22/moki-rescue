@@ -11,7 +11,7 @@ skills-lock.json
 .github/modernize/
 
 # ─── Editor caches ────────────────────────────────────────────────────────────
-.vscode/.react/
+.vscode/
 
 # ─── Dependencies ─────────────────────────────────────────────────────────────
 node_modules/

@@ -1,4 +1,5 @@
 // Design Tokens — Spacing, Radius, Typography
+import { Colors } from './colors';
 
 export const Spacing = {
   xs: 4,
@@ -81,10 +82,25 @@ export const Typography = {
 } as const;
 
 export const Shadow = {
+  card: {
+    elevation: 2,
+    shadowColor: Colors.primaryDeep,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  elevated: {
+    elevation: 4,
+    shadowColor: Colors.primaryDeep,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+  },
   floating: {
     elevation: 8,
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    shadowColor: Colors.primaryDeep,
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
 } as const;

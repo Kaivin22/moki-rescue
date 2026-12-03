@@ -4,7 +4,7 @@ import ts from 'typescript';
 import { moderationApi } from '../src/features/operator/moderationApi';
 import { apiRequest } from '../src/features/rescue/api/client';
 import { getRescuePermissions } from '../src/features/rescue/hooks/useRescuePermissions';
-import { pieDocument, statusSlices } from '../src/features/operator/statisticsCharts';
+import { statusSegments, statusSlices } from '../src/features/operator/statisticsCharts';
 import type { OperatorStatistics } from '../src/types/rescue';
 
 const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
@@ -55,21 +55,22 @@ describe('focused login and operator screens', () => {
   });
 
   it('exposes management destinations without embedding their forms in the menu', () => {
-    const menu = read('app/operator/index.tsx');
-    for (const destination of ['teams', 'services', 'admins', 'attention', 'audit']) {
+    const menu = read('src/features/operator/ManagementScreen.tsx');
+    for (const destination of ['teams', 'services', 'providers', 'attention', 'audit']) {
       expect(menu).toContain(`/operator/${destination}`);
     }
     expect(menu).not.toContain('<AppInput');
     expect(menu).not.toContain('<ServiceCatalogEditor');
-    expect(read('src/features/rescue/screens/OperationsWorkspace.tsx')).toContain("router.push('/operator')");
+    expect(read('app/(tabs)/_layout.tsx')).toContain('name="management"');
+    expect(read('src/features/rescue/screens/OperationsWorkspace.tsx')).not.toContain(
+      "router.push('/operator')",
+    );
     expect(read('app/operator/_layout.tsx')).toContain("profile.role !== 'admin'");
   });
 
   it.each([
     ['teams.tsx', 'teams'],
     ['team-new.tsx', 'create'],
-    ['admins.tsx', 'admins'],
-    ['team/[id]/index.tsx', 'team'],
     ['team/[id]/providers.tsx', 'providers'],
     ['team/[id]/provider-new.tsx', 'add-provider'],
     ['team/[id]/capabilities.tsx', 'capabilities'],
@@ -78,7 +79,7 @@ describe('focused login and operator screens', () => {
   ])('renders %s as its own focused section', (file, section) => {
     expect(read(`app/operator/${file}`)).toContain(`section="${section}"`);
     const implementation = read('src/features/operator/TeamManagementScreen.tsx');
-    expect(implementation).toContain(`section === '${section}' ? (`);
+    expect(implementation).toContain(`section === '${section}'`);
     expect(implementation).not.toContain('<ServiceCatalogEditor');
   });
 
@@ -125,16 +126,18 @@ describe('separate review/report workflows', () => {
     (kind) => {
       expect(read(`app/operator/${kind}/index.tsx`)).toContain(`<ModerationListScreen kind="${kind}"`);
       expect(read(`app/operator/${kind}/[id].tsx`)).toContain(`<ModerationDetailScreen kind="${kind}"`);
-      expect(read('app/operator/index.tsx')).toContain(`/operator/${kind}`);
+      expect(read('src/features/operator/ManagementScreen.tsx')).toContain(`/operator/${kind}`);
     },
   );
-  it('does not embed review, incident or timeline panels in the case overview anymore', () => {
+  it('opens case details in an in-place dialog and preserves the standalone review route', () => {
     const overview = read('app/rescue/[id].tsx');
-    for (const panel of ['<ReviewPanel', '<IncidentPanel', '<RescueTimeline', '<RescueQuoteCard'])
-      expect(overview).not.toContain(panel);
-    for (const section of ['review', 'incidents', 'timeline', 'quote'])
-      expect(overview).toContain(`/\${id}/${section}`);
-    expect(read('src/features/rescue/screens/RescueSectionScreen.tsx')).toContain('Bỏ qua / quay lại ca');
+    expect(overview).toContain('<ContentDialog');
+    expect(overview).toContain('<RescueSectionScreen');
+    for (const section of ['quote', 'timeline', 'incidents'])
+      expect(overview).toContain("openPanel('" + section + "')");
+    expect(overview).toContain('/' + String.fromCharCode(36) + '{id}/review');
+    for (const alias of ['quote', 'timeline'])
+      expect(read('app/rescue/[id]/' + alias + '.tsx')).toContain('CasePanelAlias');
   });
   it('allows reviews only for the customer after completion, not as a completion requirement', () => {
     const request = {
@@ -158,15 +161,15 @@ describe('provider approval and private statistics wiring (static contracts)', (
     for (const token of [
       'directory.isPending',
       'directory.error',
-      'visible.length === 0',
+      '!visible.length',
       'AccountFilters',
-      'accountsApi.list(filter, query, pageParam)',
+      'accountsApi.list(filter, query, pageParam, role)',
       'onChangeText={setSearch}',
       '/operator/account/',
     ]) {
       expect(page).toContain(token);
     }
-    expect(read('app/operator/index.tsx')).toContain('/operator/providers');
+    expect(read('src/features/operator/ManagementScreen.tsx')).toContain('/operator/providers');
     const editor = read('src/features/operator/AccountEditScreen.tsx');
     expect(editor).toContain("account.status === 'pending'");
     expect(editor).toContain("setConfirmation('active')");
@@ -214,19 +217,20 @@ it('groups every case exactly once, without mixing team or alert totals into the
   expect(statusSlices(data, false).map((s) => s.count)).toEqual([2, 1, 2, 1]);
   expect(statusSlices(data, true).reduce((n, s) => n + s.count, 0)).toBe(6);
 });
-it('shows an empty outline rather than invented percentages for zero requests', () => {
-  const html = pieDocument(statusSlices({ ...data, statuses: [] }, false));
-  expect(html).toContain('fill="none"');
-  expect(html).not.toContain('<path');
-  expect(html).not.toMatch(/NaN|Infinity/);
+it('does not invent segments for zero requests', () => {
+  expect(statusSegments(statusSlices({ ...data, statuses: [] }, false))).toEqual([]);
 });
-it('renders a full circle for one nonzero category', () => {
-  const html = pieDocument([{ count: 2, color: '#28744B' }]);
-  expect(html).toContain('<circle');
-  expect(html).not.toContain('<path');
+it('assigns the full circle to one nonzero category', () => {
+  const segments = statusSegments([{ key: 'completed', label: 'Done', count: 2, color: '#28744B' }]);
+  expect(segments[0].percent).toBe(100);
+  expect(segments[0].end - segments[0].start).toBeCloseTo(Math.PI * 2);
 });
-it('renders proportional sectors without scripts or external requests', () => {
-  const html = pieDocument(statusSlices(data, false));
-  expect(html.match(/<path /g)).toHaveLength(4);
-  expect(html).not.toMatch(/<script|src=|NaN|Infinity/);
+it('keeps sectors proportional, contiguous and finite', () => {
+  const segments = statusSegments(statusSlices(data, false));
+  expect(segments).toHaveLength(4);
+  expect(segments.reduce((sum, segment) => sum + segment.percent, 0)).toBeCloseTo(100);
+  segments.forEach((segment, i) => {
+    expect(segment.path).not.toMatch(/NaN|Infinity/);
+    if (i) expect(segment.start).toBeCloseTo(segments[i - 1].end);
+  });
 });

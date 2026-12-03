@@ -1,0 +1,1236 @@
+.moki-landing {
+  --moki-ink: #282e30;
+  --moki-muted: #465154;
+  --moki-blue: #2b659b;
+  --moki-blue-deep: #1a4b78;
+  --moki-teal: #0e7490;
+  --moki-amber: #b45309;
+  --moki-indigo: #4338ca;
+  --moki-green: #28744b;
+  --moki-accent: #ddf186;
+  --moki-surface: #f7fbfd;
+  --moki-border: #d8e2e8;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  background: var(--moki-surface);
+  color: var(--moki-ink);
+  font:
+    15px/1.6 BeVietnamPro_400Regular,
+    system-ui,
+    sans-serif;
+}
+
+.moki-landing *,
+.moki-landing *::before,
+.moki-landing *::after {
+  box-sizing: inherit;
+}
+
+.moki-landing a {
+  color: inherit;
+}
+
+.moki-landing :where(a, button):focus-visible {
+  outline: 2px solid var(--moki-blue);
+  outline-offset: 4px;
+}
+
+.moki-landing [id] {
+  scroll-margin-top: 94px;
+}
+
+.moki-wrap {
+  width: min(1200px, 100% - 64px);
+  margin-inline: auto;
+}
+
+.moki-skip {
+  position: absolute;
+  z-index: 3;
+  left: 24px;
+  top: 8px;
+  padding: 10px 16px;
+  background: white;
+  border-radius: 8px;
+  transform: translateY(-200%);
+}
+
+.moki-skip:focus {
+  transform: none;
+}
+
+.moki-public-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--moki-border);
+}
+
+.moki-header-inner,
+.moki-brand,
+.moki-public-nav,
+.moki-header-actions,
+.moki-hero-actions,
+.moki-footer-inner,
+.moki-footer-links {
+  display: flex;
+  align-items: center;
+}
+
+.moki-header-inner {
+  justify-content: space-between;
+  min-height: 74px;
+  gap: 18px;
+}
+
+.moki-brand {
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 18px;
+  color: var(--moki-blue-deep);
+  text-decoration: none;
+}
+
+.moki-public-nav {
+  gap: clamp(12px, 2.8vw, 34px);
+}
+
+.moki-public-nav a,
+.moki-footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-family: BeVietnamPro_500Medium, system-ui, sans-serif;
+}
+
+.moki-public-nav a:hover,
+.moki-footer-links a:hover {
+  color: var(--moki-blue-deep);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.moki-header-actions {
+  gap: 8px;
+}
+
+.moki-language {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--moki-border);
+  border-radius: 10px;
+  background: white;
+  color: var(--moki-blue-deep);
+  font: inherit;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.moki-language:hover {
+  background: #e6f1fc;
+}
+
+.moki-landing .moki-button {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 20px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.moki-landing .moki-button:active {
+  transform: scale(0.98);
+}
+
+.moki-landing .moki-button-primary {
+  background: var(--moki-accent);
+  color: var(--moki-ink);
+  border-color: #b7ce4e;
+  box-shadow: 0 6px 18px rgba(26, 75, 120, 0.12);
+}
+
+.moki-landing .moki-button-primary:hover {
+  background: #d2ea72;
+  transform: translateY(-1px);
+}
+
+.moki-landing .moki-button-brand {
+  background: var(--moki-blue-deep);
+  color: #f7fbfd;
+}
+
+.moki-landing .moki-button-brand:hover {
+  background: var(--moki-blue);
+}
+
+.moki-landing .moki-button-outline {
+  border-color: var(--moki-border);
+  background: white;
+  color: var(--moki-blue-deep);
+}
+
+.moki-landing .moki-button-outline:hover {
+  border-color: var(--moki-blue);
+  background: #f0f7fe;
+}
+
+/* HERO */
+.moki-hero {
+  padding-block: clamp(36px, 5.5vw, 76px) clamp(28px, 4vw, 52px);
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(146, 197, 253, 0.38) 0, transparent 52%),
+    radial-gradient(ellipse at 12% 90%, rgba(221, 241, 134, 0.28) 0, transparent 46%),
+    linear-gradient(155deg, #eaf4fe 0%, var(--moki-surface) 60%, #ffffff 100%);
+  border-bottom: 1px solid var(--moki-border);
+}
+
+.moki-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 60px);
+}
+
+.moki-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #e2effd;
+  border: 1px solid rgba(43, 101, 155, 0.22);
+  color: var(--moki-blue-deep);
+  font-size: 13px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+}
+
+.moki-landing h1,
+.moki-landing h2,
+.moki-landing h3 {
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+  margin: 0;
+  line-height: 1.18;
+}
+
+.moki-landing h1 {
+  font-size: clamp(34px, 4.2vw, 58px);
+  letter-spacing: -0.04em;
+  margin-block: 14px 16px;
+  color: var(--moki-ink);
+}
+
+.moki-landing h1 span {
+  display: block;
+  color: var(--moki-blue-deep);
+}
+
+.moki-intro {
+  margin: 0;
+  max-width: 520px;
+  font-size: clamp(16px, 1.3vw, 18px);
+  color: var(--moki-muted);
+}
+
+.moki-hero-actions {
+  gap: 12px;
+  margin-block: 24px 16px;
+  flex-wrap: wrap;
+}
+
+.moki-scope {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--moki-muted);
+}
+
+.moki-hero-photo {
+  position: relative;
+  margin: 0;
+  height: clamp(320px, 34vw, 460px);
+  overflow: hidden;
+  border-radius: 26px;
+  background: #dff0fd;
+  border: 1px solid rgba(26, 75, 120, 0.14);
+  box-shadow: 0 24px 50px rgba(26, 75, 120, 0.16);
+  animation: moki-rise 680ms ease both;
+}
+
+.moki-photo-image {
+  height: 100%;
+  transition: transform 520ms ease;
+}
+
+.moki-photo-badge-top {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(26, 75, 120, 0.9);
+  backdrop-filter: blur(8px);
+  color: #f7fbfd;
+  font-size: 12px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+}
+
+.moki-photo-card {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 24px rgba(26, 75, 120, 0.18);
+  max-width: calc(100% - 140px);
+}
+
+.moki-photo-card-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #eaf5ef;
+  color: var(--moki-green);
+  flex-shrink: 0;
+}
+
+.moki-photo-card strong {
+  display: block;
+  font-size: 13px;
+  color: var(--moki-ink);
+  line-height: 1.3;
+}
+
+.moki-photo-card span {
+  display: block;
+  font-size: 12px;
+  color: var(--moki-muted);
+}
+
+.moki-hero-photo figcaption {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: white;
+  background: rgba(40, 46, 48, 0.84);
+  font-size: 11px;
+}
+
+/* HERO STATS BAR */
+.moki-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.moki-stat-item {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid var(--moki-border);
+  box-shadow: 0 6px 20px rgba(26, 75, 120, 0.05);
+}
+
+.moki-stat-item strong {
+  display: block;
+  font-size: 19px;
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+  color: var(--moki-blue-deep);
+}
+
+.moki-stat-item span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--moki-muted);
+}
+
+/* SHARED SECTION */
+.moki-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+  color: var(--moki-blue);
+}
+
+.moki-eyebrow-light {
+  color: var(--moki-accent);
+}
+
+.moki-section {
+  padding-block: clamp(44px, 5.5vw, 74px);
+}
+
+.moki-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.moki-landing h2 {
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -0.025em;
+}
+
+.moki-section-intro,
+.moki-service p {
+  color: var(--moki-muted);
+  margin: 8px 0 0;
+  max-width: 640px;
+}
+
+/* SERVICES */
+.moki-service-grid {
+  display: grid;
+  padding: 0;
+  margin: 28px 0 0;
+  gap: 14px;
+  list-style: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.moki-service {
+  border: 1px solid var(--moki-border);
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 4px 16px rgba(26, 75, 120, 0.04);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.moki-service-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 18px;
+  text-decoration: none;
+}
+
+.moki-service-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.moki-service-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  color: var(--moki-blue);
+  background: #e6f1fc;
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.moki-service:nth-child(2) .moki-service-icon {
+  background: #fef3c7;
+  color: var(--moki-amber);
+}
+
+.moki-service:nth-child(3) .moki-service-icon {
+  background: #e6f6fa;
+  color: var(--moki-teal);
+}
+
+.moki-service:nth-child(4) .moki-service-icon {
+  background: #eef2ff;
+  color: var(--moki-indigo);
+}
+
+.moki-service:nth-child(5) .moki-service-icon {
+  background: #eff8d7;
+  color: #5d6700;
+}
+
+.moki-service-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f6fa;
+  color: var(--moki-muted);
+  font-size: 11px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+}
+
+.moki-service h3 {
+  font-size: 17px;
+  color: var(--moki-ink);
+}
+
+.moki-service p {
+  font-size: 13px;
+  flex: 1;
+}
+
+.moki-service-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+  color: var(--moki-blue-deep);
+}
+
+/* PROCESS SECTION (REDESIGNED INTERACTIVE WALKTHROUGH) */
+.moki-process {
+  background: linear-gradient(155deg, #13395d 0%, #1a4b78 58%, #123452 100%);
+  color: #f7fbfd;
+}
+
+.moki-process-header {
+  max-width: 680px;
+}
+
+.moki-process-intro {
+  margin: 10px 0 0;
+  color: #d6e7f7;
+  font-size: 16px;
+}
+
+.moki-process-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: stretch;
+  gap: clamp(22px, 4vw, 48px);
+  margin-top: 32px;
+}
+
+.moki-step-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+
+.moki-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid rgba(247, 251, 253, 0.16);
+  border-radius: 16px;
+  background: rgba(247, 251, 253, 0.04);
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.moki-step:hover {
+  background: rgba(247, 251, 253, 0.09);
+  border-color: rgba(247, 251, 253, 0.34);
+}
+
+.moki-step[aria-pressed='true'] {
+  border-color: rgba(221, 241, 134, 0.85);
+  background: rgba(247, 251, 253, 0.12);
+  box-shadow: 0 12px 28px rgba(8, 26, 44, 0.25);
+}
+
+.moki-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(247, 251, 253, 0.14);
+  color: #f7fbfd;
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+}
+
+.moki-step[aria-pressed='true'] .moki-step-number {
+  color: var(--moki-ink);
+  background: var(--moki-accent);
+}
+
+.moki-step-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+
+.moki-step-copy strong {
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.moki-step-copy > span {
+  color: #cfe2f3;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.moki-step-arrow {
+  align-self: center;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.moki-step[aria-pressed='true'] .moki-step-arrow {
+  color: var(--moki-accent);
+  opacity: 1;
+}
+
+/* LIVE CASE SIMULATOR CARD */
+.moki-simulator {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 24px;
+  background: #f7fbfd;
+  color: var(--moki-ink);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 24px 54px rgba(8, 26, 44, 0.34);
+}
+
+.moki-simulator-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--moki-border);
+}
+
+.moki-simulator-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.moki-simulator-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #cbd8e2;
+}
+
+.moki-simulator-dots span:first-child {
+  background: #d89197;
+}
+
+.moki-simulator-dots span:nth-child(2) {
+  background: #e5c675;
+}
+
+.moki-simulator-dots span:last-child {
+  background: #7bc49d;
+}
+
+.moki-simulator-title {
+  font-size: 13px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+  color: var(--moki-muted);
+}
+
+.moki-simulator-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eaf5ef;
+  color: var(--moki-green);
+  font-size: 11px;
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+}
+
+.moki-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--moki-green);
+}
+
+.moki-sim-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  position: relative;
+}
+
+.moki-sim-stepper::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  background: var(--moki-border);
+  z-index: 0;
+}
+
+.moki-sim-node {
+  position: relative;
+  z-index: 1;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid var(--moki-border);
+  color: #697477;
+  transition: all 200ms ease;
+}
+
+.moki-sim-node.is-done {
+  background: var(--moki-green);
+  border-color: var(--moki-green);
+  color: white;
+}
+
+.moki-sim-node.is-active {
+  background: var(--moki-blue-deep);
+  border-color: var(--moki-blue-deep);
+  color: white;
+  box-shadow: 0 0 0 5px rgba(43, 101, 155, 0.16);
+}
+
+.moki-sim-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: white;
+  border: 1.5px solid var(--moki-border);
+  display: grid;
+  gap: 10px;
+  animation: moki-rise 260ms ease both;
+}
+
+.moki-tone-blue {
+  border-color: rgba(43, 101, 155, 0.35);
+}
+
+.moki-tone-amber {
+  border-color: rgba(180, 83, 9, 0.32);
+}
+
+.moki-tone-teal {
+  border-color: rgba(14, 116, 144, 0.35);
+}
+
+.moki-tone-green {
+  background: #f2fbf6;
+  border-color: rgba(40, 116, 75, 0.45);
+}
+
+.moki-sim-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.moki-sim-step-label {
+  font-size: 12px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+  color: var(--moki-muted);
+}
+
+.moki-sim-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+  background: #e6f1fc;
+  color: var(--moki-blue-deep);
+}
+
+.moki-tone-amber .moki-sim-badge {
+  background: #fef3c7;
+  color: var(--moki-amber);
+}
+
+.moki-tone-teal .moki-sim-badge {
+  background: #e6f6fa;
+  color: var(--moki-teal);
+}
+
+.moki-tone-green .moki-sim-badge {
+  background: #ddf186;
+  color: var(--moki-ink);
+}
+
+.moki-sim-card h3 {
+  font-size: 20px;
+  color: var(--moki-ink);
+}
+
+.moki-sim-card p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--moki-muted);
+}
+
+.moki-sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.moki-sim-metric {
+  padding: 12px;
+  border-radius: 12px;
+  background: #f1f6fa;
+  border: 1px solid var(--moki-border);
+}
+
+.moki-sim-metric span {
+  display: block;
+  font-size: 12px;
+  color: var(--moki-muted);
+}
+
+.moki-sim-metric strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--moki-blue-deep);
+  font-family: BeVietnamPro_700Bold, system-ui, sans-serif;
+}
+
+.moki-sim-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #e9f2fa;
+  color: var(--moki-blue-deep);
+  font-size: 13px;
+}
+
+/* WHY / HIGHLIGHTS */
+.moki-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.moki-feature-card {
+  padding: 24px;
+  border-radius: 22px;
+  background: white;
+  border: 1px solid var(--moki-border);
+  box-shadow: 0 6px 20px rgba(26, 75, 120, 0.05);
+}
+
+.moki-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.moki-feature-tone-0 {
+  background: #e6f1fc;
+  color: var(--moki-blue-deep);
+}
+
+.moki-feature-tone-1 {
+  background: #e6f6fa;
+  color: var(--moki-teal);
+}
+
+.moki-feature-tone-2 {
+  background: #fef3c7;
+  color: var(--moki-amber);
+}
+
+.moki-feature-tone-3 {
+  background: #eaf5ef;
+  color: var(--moki-green);
+}
+
+.moki-feature-card h3 {
+  font-size: 19px;
+  margin-bottom: 8px;
+}
+
+.moki-feature-card p {
+  margin: 0;
+  color: var(--moki-muted);
+  font-size: 14px;
+}
+
+/* COVERAGE & PARTNER BAND */
+.moki-coverage-band {
+  background: linear-gradient(180deg, #edf5fc 0%, #f7fbfd 100%);
+  border-block: 1px solid var(--moki-border);
+}
+
+.moki-coverage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+}
+
+.moki-district-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+}
+
+.moki-district-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid var(--moki-border);
+  color: var(--moki-blue-deep);
+  font-size: 13px;
+  font-family: BeVietnamPro_600SemiBold, system-ui, sans-serif;
+}
+
+.moki-partner-card {
+  padding: 28px;
+  border-radius: 24px;
+  background: var(--moki-blue-deep);
+  color: #f7fbfd;
+  box-shadow: 0 18px 40px rgba(26, 75, 120, 0.2);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.moki-partner-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: rgba(247, 251, 253, 0.14);
+  color: var(--moki-accent);
+}
+
+.moki-partner-card h3 {
+  font-size: 22px;
+  color: white;
+}
+
+.moki-partner-card p {
+  margin: 0 0 6px;
+  color: #d6e7f7;
+  font-size: 14px;
+}
+
+/* EMERGENCY & SUPPORT */
+.moki-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+}
+
+.moki-emergency-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 22px;
+  background: #fbedee;
+  border: 1px solid #d89197;
+}
+
+.moki-emergency-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: white;
+  color: #b4232c;
+  flex-shrink: 0;
+}
+
+.moki-emergency-box h3 {
+  font-size: 18px;
+  color: #b4232c;
+  margin-bottom: 6px;
+}
+
+.moki-emergency-box p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--moki-ink);
+}
+
+.moki-support-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 22px;
+  background: white;
+  border: 1px solid var(--moki-border);
+  box-shadow: 0 6px 20px rgba(26, 75, 120, 0.05);
+}
+
+.moki-support-card h2 {
+  font-size: 22px;
+}
+
+.moki-support-action {
+  flex: 0 0 215px;
+}
+
+/* FOOTER */
+.moki-public-footer {
+  background: #282e30;
+  color: white;
+}
+
+.moki-public-footer a:focus-visible {
+  outline-color: var(--moki-accent);
+}
+
+.moki-footer-inner {
+  justify-content: space-between;
+  padding-block: 28px;
+  gap: 14px;
+}
+
+.moki-footer-inner p {
+  margin: 4px 0 0;
+  color: #d0dbe2;
+  font-size: 13px;
+}
+
+.moki-footer-links {
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+/* ANIMATIONS */
+.moki-hero-copy {
+  animation: moki-rise 520ms ease both;
+}
+
+.moki-revealed {
+  animation: moki-rise 460ms ease backwards;
+}
+
+.moki-service:nth-child(2n).moki-revealed {
+  animation-delay: 65ms;
+}
+
+@keyframes moki-rise {
+  from {
+    opacity: 0.45;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (hover: hover) {
+  .moki-hero-photo:hover .moki-photo-image {
+    transform: scale(1.045);
+  }
+
+  .moki-service:hover {
+    transform: translateY(-4px);
+    border-color: #aac8df;
+    box-shadow: 0 12px 26px rgba(26, 75, 120, 0.1);
+  }
+
+  .moki-service:hover .moki-service-icon {
+    background: var(--moki-accent);
+    color: var(--moki-ink);
+    transform: rotate(-4deg);
+  }
+}
+
+/* RESPONSIVE */
+@media (max-width: 960px) {
+  .moki-wrap {
+    width: calc(100% - 40px);
+  }
+
+  .moki-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .moki-service-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .moki-process-grid,
+  .moki-coverage-grid,
+  .moki-bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 690px) {
+  .moki-landing [id] {
+    scroll-margin-top: 122px;
+  }
+
+  .moki-header-inner {
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding-top: 7px;
+  }
+
+  .moki-brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+
+  .moki-header-actions {
+    gap: 4px;
+  }
+
+  .moki-header-actions .moki-button {
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .moki-public-nav {
+    order: 1;
+    width: 100%;
+    padding-block: 2px;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .moki-hero-grid,
+  .moki-feature-grid,
+  .moki-stats-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moki-hero-photo {
+    height: clamp(240px, 58vw, 340px);
+    border-radius: 18px;
+  }
+
+  .moki-photo-card {
+    max-width: calc(100% - 32px);
+  }
+
+  .moki-hero-photo figcaption {
+    display: none;
+  }
+
+  .moki-service-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .moki-support-card,
+  .moki-footer-inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .moki-support-action {
+    flex: none;
+    width: 100%;
+    max-width: 290px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moki-landing {
+    scroll-behavior: auto;
+  }
+
+  .moki-landing *,
+  .moki-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .moki-landing .moki-button:active,
+  .moki-service:hover,
+  .moki-service:hover .moki-service-icon,
+  .moki-hero-photo:hover .moki-photo-image {
+    transform: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .moki-header-inner {
+    width: calc(100% - 28px);
+  }
+
+  .moki-landing .moki-home-account {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+
+  .moki-home-account > span:last-child {
+    display: none;
+  }
+}

@@ -22,7 +22,14 @@ export function AppInput({ label, error, leftIcon, isPassword, style, ...props }
       {label && <Text style={[styles.label, Typography.label]}>{label}</Text>}
 
       <View style={[styles.inputContainer, isFocused && styles.inputFocused, !!error && styles.inputError]}>
-        {leftIcon && <Ionicons name={leftIcon} size={20} color={Colors.secondary} style={styles.leftIcon} />}
+        {leftIcon && (
+          <Ionicons
+            name={leftIcon}
+            size={20}
+            color={error ? Colors.error : isFocused ? Colors.primary : Colors.secondary}
+            style={styles.leftIcon}
+          />
+        )}
 
         <TextInput
           {...props}
@@ -78,27 +85,29 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    color: Colors.primary,
+    color: Colors.primaryDeep,
     marginBottom: Spacing.xs,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.cardBg,
+    backgroundColor: Colors.surfaceMuted,
     borderCurve: 'continuous',
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    borderColor: Colors.border,
     minHeight: 52,
     paddingHorizontal: Spacing.md,
   },
   inputFocused: {
+    backgroundColor: Colors.cardBg,
     borderColor: Colors.focus,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   inputError: {
+    backgroundColor: Colors.errorSubtle,
     borderColor: Colors.error,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   leftIcon: {
     marginRight: Spacing.sm,

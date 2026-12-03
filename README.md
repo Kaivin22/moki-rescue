@@ -2,6 +2,16 @@
 
 Ứng dụng điều phối cứu hộ xe máy xăng theo thời gian thực cho một mạng lưới kín gồm các đội đối tác đã được xác minh trong vùng phục vụ tại Đà Nẵng. Hiện chưa tiếp nhận xe máy điện, kể cả vận chuyển. Sản phẩm không phải sàn mở cho thợ tự đăng ký và không thay thế 113/114/115.
 
+## Giao diện web thích ứng
+
+Trang chủ web giới thiệu Moki Rescue, phạm vi demo, dịch vụ và quy trình gọi cứu hộ. Khách chưa đăng nhập có thể mở form đăng nhập hoặc đăng ký. Sau khi đăng nhập, Trang chủ hiển thị lối vào chức năng theo vai trò. Tổng quan của quản trị viên và Nhận ca của cứu hộ viên mở ở `/overview`.
+
+Web dùng chung tài khoản và dữ liệu với app. Từ 1024 px, cả ba vai trò có thanh điều hướng bên trái; màn hình 768–1023 px dùng thanh biểu tượng thu gọn, dưới 768 px dùng thanh điều hướng dưới. Trang chủ, quản lý, thống kê và lịch sử tận dụng bố cục nhiều cột; danh sách quản trị chuyển thành bảng trên desktop. Trang theo dõi ca đặt bản đồ cạnh thông tin. Biểu mẫu và nội dung dài được giới hạn chiều rộng để dễ đọc.
+
+Quản lý được chia theo nhóm chức năng. Hồ sơ cửa hàng gom thông tin, nhân sự, dịch vụ và xác minh vào các tab; thêm nhân sự mở trong hộp thoại. Báo giá, diễn biến và phản ánh của một ca mở trong hộp thoại ngay trên trang chi tiết. Các đường dẫn cũ chuyển về màn hình tương ứng. Hộp thoại xác nhận dùng chung cho web và app; biểu đồ quản trị hỗ trợ tương tác trực tiếp.
+
+Chạy `npm run dev -- -c`, sau khi Expo khởi động nhấn `w` để mở web. Thu/phóng chiều rộng cửa sổ để xem bố cục đổi giữa PC và điện thoại. Phần này chỉ thay đổi giao diện, chưa triển khai lên VPS.
+
 ## Mô hình sử dụng
 
 - **Khách đi xe máy** tạo yêu cầu, xác nhận vị trí, xem tuyến tham khảo và trạng thái ca, duyệt báo giá và đánh giá 1–5 sao cho ca đã hoàn thành.
@@ -118,14 +128,14 @@ Form đăng nhập email/mật khẩu là luồng chính, không có nút chọn
 
 **Email và mật khẩu đầy đủ trên máy này:** [mở README tài khoản demo](./.tmp/README.md). File chứa mật khẩu nằm trong `.tmp`, được Git bỏ qua; bảng dưới đây có thể lưu trong README của repository.
 
-| Vai trò | Email |
-| --- | --- |
-| Khách hàng | `customer.rescue@example.com` |
-| Cứu hộ 1 — Hải Châu | `provider.rescue@example.com` |
+| Vai trò             | Email                          |
+| ------------------- | ------------------------------ |
+| Khách hàng          | `customer.rescue@example.com`  |
+| Cứu hộ 1 — Hải Châu | `provider.rescue@example.com`  |
 | Cứu hộ 2 — Hải Châu | `provider2.rescue@example.com` |
-| Cứu hộ 3 — Mỹ An | `provider3.rescue@example.com` |
+| Cứu hộ 3 — Mỹ An    | `provider3.rescue@example.com` |
 | Cứu hộ 4 — Hòa Xuân | `provider4.rescue@example.com` |
-| Quản trị viên | `admin.rescue@example.com` |
+| Quản trị viên       | `admin.rescue@example.com`     |
 
 Mật khẩu ghi chú trên máy được giữ trong `.tmp/demo-login.local.md`, không đưa lên GitHub.
 

@@ -153,7 +153,7 @@ Chuyển về R02. Nhập email và mật khẩu demo vào luồng đăng nhập
 NHÓM 2 — CÁC TAB THEO VAI TRÒ
 
 R05 | /(tabs) | Customer / Provider / Admin — BA BỐ CỤ
-Nguồn: app/(tabs)/index.tsx.
+Nguồn: app/(tabs)/index.tsx (app di động). Tab Trang chủ web dùng cùng giao diện với R77.
 Customer: lời chào, hero/logo không tràn, nút yêu cầu cứu hộ, thông báo,
 cảnh báo an toàn/gọi 115, ca đang mở và danh mục dịch vụ từ backend.
 Provider: dùng OperationsWorkspace, tiêu đề “Trạm nhận ca của tôi”; thông báo,
@@ -559,6 +559,32 @@ Hồ sơ cứu hộ viên chờ duyệt có Chấp nhận/Từ chối kèm xác 
 chặn nếu còn ca/lời mời nhận ca hoặc đang đại diện cửa hàng. Xóa vô hiệu hóa đăng nhập,
 ẩn khỏi danh sách, giữ lịch sử ca. Có trạng thái tải/lỗi/xung đột khi dữ liệu thay đổi.
 
+R75 | /(tabs)/management | Quản trị viên
+Tab Quản lý mở danh sách chức năng. Trang Tổng quan chỉ giữ số liệu và biểu đồ;
+Điều phối có ô tìm kiếm thay ba nút tắt và danh sách cửa hàng/ca gọn theo hàng ngang.
+Các chức năng có huy hiệu số cập nhật mới; mở đúng chức năng thì xóa huy hiệu của
+chức năng đó, không đánh dấu đọc hộ các cảnh báo quan trọng trong hộp thông báo.
+
+R76 | /operator/support-contact | Quản trị viên
+Thiết lập số hỗ trợ công khai, giờ trực và lựa chọn dùng số liên hệ của tài khoản admin.
+Lưu có kiểm tra số điện thoại, phân quyền và xung đột phiên bản. Người dùng nhận số
+đã công bố; app lưu bản gần nhất để vẫn xem/gọi được khi mất Internet.
+
+R77 | / | Trang chủ web trước và sau đăng nhập
+Trang chủ có nhận diện Moki Rescue, ảnh Cầu Rồng, các dịch vụ xe máy xăng trong vùng thử
+nghiệm và minh họa quy trình có thể bấm từng bước. Khách chưa đăng nhập có lối vào đăng
+nhập, đăng ký. Phiên đã đăng nhập có nút hành động theo vai trò, tài khoản và thông báo.
+Nội dung hỗ trợ, điều khoản và quyền riêng tư dùng chung.
+
+R78 | /(tabs)/overview | Quản trị viên hoặc cứu hộ viên trên web
+Đường dẫn web /overview mở Tổng quan vận hành cho quản trị viên, hoặc Trạm nhận ca cho
+cứu hộ viên. Có lối quay về Trang chủ. Các chức năng nghiệp vụ dùng lại bố cục tương ứng
+tại R05.
+
+R79 | /profile/change-password | Người dùng đã đăng nhập
+Đổi mật khẩu tài khoản bằng cách xác thực mật khẩu hiện tại và lưu mật khẩu mới qua Supabase.
+Hỗ trợ tài khoản đăng nhập Google đặt thêm mật khẩu để đăng nhập bằng email.
+
 E. BIẾN THỂ TRẠNG THÁI CẦN THỂ HIỆN
 
 E1. R05 Provider — nhận ca và điều kiện sẵn sàng:
@@ -628,8 +654,8 @@ Không bắt vẽ một frame độc lập cho mỗi lỗi trên mỗi route: d�
 
 F. CÁC BỀ MẶT KHÔNG PHẢI ROUTE MỚI
 
-1. app/index.tsx: bootstrap/redirect; nếu dựng loading thì ghi là trạng thái khởi động,
-   không tính thêm một màn nghiệp vụ.
+1. app/index.tsx: bootstrap/redirect trên mobile. Trang giới thiệu web cùng đường dẫn
+   được mô tả tại R77.
 2. app/support/incidents/[id].tsx: tìm ticket gắn incident rồi chuyển R33;
    chỉ loading/error/redirect, không tạo một cuộc hội thoại thứ hai.
 3. Trợ lý nổi: src/features/assistant/components/AssistantBubble.tsx.
@@ -666,7 +692,7 @@ là demo; không gửi request thực hoặc thao tác tài khoản thật.
 
 H. TIÊU CHÍ BÀN GIAO
 
-- Có index R01–R59, ghi màn nào dùng lại component và vai trò/trạng thái đã dựng.
+- Có index R01–R78, ghi màn nào dùng lại component và vai trò/trạng thái đã dựng.
 - Có đủ customer/provider/admin, không chỉ một homepage đổi chữ.
 - Admin tách đúng các trang quản lý; xem danh sách -> xem chi tiết/chỉnh riêng.
 - Có thông báo, hội thoại hỗ trợ, ghi chú nội bộ và soạn thông báo theo nhóm.

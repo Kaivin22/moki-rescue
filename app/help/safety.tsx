@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,11 +43,18 @@ const COPY = {
 } as const;
 
 export default function SafetyGuideScreen() {
+  const { desktop } = useResponsiveLayout();
   const c = useCopy(COPY);
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.header} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.warning}>
           <Ionicons name="warning" size={30} color={Colors.error} />
           <View style={styles.flex}>
@@ -67,7 +75,7 @@ export default function SafetyGuideScreen() {
               <Ionicons
                 name={contact.icon as keyof typeof Ionicons.glyphMap}
                 size={23}
-                color={Colors.white}
+                color={Colors.error}
               />
               <Text style={styles.contactNumber}>{contact.number}</Text>
               <Text style={styles.contactLabel}>{c.contacts[contact.number]}</Text>
@@ -141,12 +149,12 @@ const styles = StyleSheet.create({
   number: {
     width: 30,
     height: 30,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primaryDeep,
   },
-  numberText: { ...Typography.caption, color: Colors.primaryDark, fontFamily: Fonts.bodySemi },
+  numberText: { ...Typography.caption, color: Colors.white, fontFamily: Fonts.bodySemi },
   stepText: { ...Typography.body, color: Colors.textPrimary, flex: 1 },
   note: {
     flexDirection: 'row',

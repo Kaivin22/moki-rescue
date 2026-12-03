@@ -9,12 +9,13 @@ import {
   Pressable,
   GestureResponderEvent,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '@/src/constants/colors';
 import { Spacing, Radius, Typography as Typo } from '@/src/constants/spacing';
 import { Duration, Spring, Scale } from '@/src/constants/motion';
 import { useReduceMotion } from '@/src/hooks/useReduceMotion';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'destructive';
+type ButtonVariant = 'primary' | 'brand' | 'secondary' | 'ghost' | 'outline' | 'destructive';
 
 interface AppButtonProps {
   title: string;
@@ -26,6 +27,8 @@ interface AppButtonProps {
   textStyle?: StyleProp<TextStyle>;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  size?: 'sm' | 'md';
+  leftIcon?: keyof typeof Ionicons.glyphMap;
 }
 
 export function AppButton({
@@ -38,6 +41,8 @@ export function AppButton({
   textStyle,
   fullWidth = true,
   accessibilityLabel,
+  size = 'md',
+  leftIcon,
 }: AppButtonProps) {
   const reduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
@@ -134,16 +139,22 @@ export function AppButton({
   const getContainerStyle = (): ViewStyle => {
     switch (variant) {
       case 'primary':
-        return { backgroundColor: Colors.accent };
+        return {
+          backgroundColor: Colors.accent,
+          borderWidth: 1,
+          borderColor: Colors.limeBorder,
+        };
+      case 'brand':
+        return { backgroundColor: Colors.primaryDeep };
       case 'secondary':
         return {
           backgroundColor: Colors.cardBg,
           borderWidth: 1.5,
-          borderColor: Colors.borderStrong,
+          borderColor: Colors.primaryBorder,
         };
       case 'outline':
         return {
-          backgroundColor: 'transparent',
+          backgroundColor: Colors.primarySoft,
           borderWidth: 1.5,
           borderColor: Colors.primary,
         };
@@ -157,7 +168,7 @@ export function AppButton({
   };
 
   const getSpinnerColor = () => {
-    if (variant === 'destructive') return Colors.white;
+    if (variant === 'destructive' || variant === 'brand') return Colors.white;
     if (variant === 'primary') return Colors.textOnAccent;
     return Colors.primary;
   };
@@ -166,16 +177,24 @@ export function AppButton({
     switch (variant) {
       case 'primary':
         return { color: Colors.textOnAccent };
+      case 'brand':
+      case 'destructive':
+        return { color: Colors.white };
       case 'secondary':
       case 'outline':
       case 'ghost':
-        return { color: Colors.primary };
-      case 'destructive':
-        return { color: Colors.white };
+        return { color: Colors.primaryDeep };
       default:
         return { color: Colors.textOnAccent };
     }
   };
+
+  const iconColor =
+    variant === 'destructive' || variant === 'brand'
+      ? Colors.white
+      : variant === 'primary'
+        ? Colors.textOnAccent
+        : Colors.primaryDeep;
 
   return (
     <Pressable
@@ -191,6 +210,7 @@ export function AppButton({
       <Animated.View
         style={[
           styles.button,
+          size === 'sm' && { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
           getContainerStyle(),
           fullWidth && styles.fullWidth,
           { transform: [{ scale }], opacity: containerOpacity },
@@ -202,11 +222,12 @@ export function AppButton({
           <ActivityIndicator color={getSpinnerColor()} />
         </Animated.View>
 
-        <Animated.Text
-          style={[styles.text, Typo.bodyBold, getTextStyle(), { opacity: textOpacity }, textStyle]}
-        >
-          {title}
-        </Animated.Text>
+        <Animated.View style={[styles.contentRow, { opacity: textOpacity }]}>
+          {leftIcon ? <Ionicons name={leftIcon} size={size === 'sm' ? 18 : 20} color={iconColor} /> : null}
+          <Animated.Text style={[styles.text, Typo.bodyBold, getTextStyle(), textStyle]}>
+            {title}
+          </Animated.Text>
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
@@ -223,6 +244,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderCurve: 'continuous',
     flexDirection: 'row',
+  },
+  contentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    minWidth: 0,
+    flexShrink: 1,
   },
   fullWidth: {
     width: '100%',

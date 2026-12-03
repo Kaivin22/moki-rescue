@@ -1,3 +1,5 @@
+import { DialogHost } from '@/src/components/atoms/ConfirmDialog';
+import { WebWorkspace } from '@/src/components/layout/WebWorkspace';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter, Stack } from 'expo-router';
@@ -10,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/src/constants/colors';
 import { CustomerCaseNotice } from '@/src/features/rescue/components/CustomerCaseNotice';
+import { FunctionNoticeAcknowledgement } from '@/src/features/communications/useFunctionNotices';
 import { ReduceMotionProvider, useReduceMotion } from '@/src/hooks/useReduceMotion';
 import { supabase } from '@/src/services/supabase';
 import { useAuthStore } from '@/src/stores/authStore';
@@ -137,8 +140,7 @@ function AppNavigator() {
         <Stack.Screen name="onboarding" options={{ animation: 'none', gestureEnabled: false }} />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="rescue/[id]" />
-        <Stack.Screen name="rescue/[id]/map" />
+        <Stack.Screen name="rescue" />
         <Stack.Screen name="service" />
         <Stack.Screen name="partner-shops" />
         <Stack.Screen name="partnership" />
@@ -180,8 +182,12 @@ export default function RootLayout() {
             <DispatchSupportProvider>
               <AuthBootstrap>
                 <AppErrorBoundary>
-                  <AppNavigator />
+                  <WebWorkspace>
+                    <AppNavigator />
+                  </WebWorkspace>
                   <CustomerCaseNotice />
+                  <DialogHost />
+                  <FunctionNoticeAcknowledgement />
                 </AppErrorBoundary>
               </AuthBootstrap>
             </DispatchSupportProvider>

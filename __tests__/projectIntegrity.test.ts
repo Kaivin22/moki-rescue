@@ -149,12 +149,17 @@ describe('project integrity', () => {
         if (entry.isDirectory()) return collectRoutes(fullPath);
         return entry.name.endsWith('.tsx') && entry.name !== '_layout.tsx' ? [fullPath] : [];
       });
-    const routePaths = collectRoutes(path.join(process.cwd(), 'app'))
-      .map((file) => path.relative(path.join(process.cwd(), 'app'), file).replace(/\\/g, '/'))
-      .filter((file) => !['index.tsx', 'support/incidents/[id].tsx'].includes(file))
-      .map((file) => `/${file.replace(/\.tsx$/, '').replace(/\/index$/, '')}`);
+    const routePaths = new Set(
+      collectRoutes(path.join(process.cwd(), 'app'))
+        .map((file) => path.relative(path.join(process.cwd(), 'app'), file).replace(/\\/g, '/'))
+        .filter((file) => !['index.tsx', 'support/incidents/[id].tsx'].includes(file))
+        .map(
+          (file) =>
+            `/${file.replace(/(?:\.(?:web|native|ios|android))?\.tsx$/, '').replace(/(^|\/)index$/, '')}`,
+        ),
+    );
     const entries = [...ui.matchAll(/^R(\d{2}) \| (\S+) \| /gm)];
-    expect(entries.map((entry) => entry[2]).sort()).toEqual(routePaths.sort());
+    expect(entries.map((entry) => entry[2]).sort()).toEqual([...routePaths].sort());
     expect(entries.map((entry) => Number(entry[1]))).toEqual(entries.map((_, index) => index + 1));
     expect(`${technical}\n${ui}`).not.toContain('Lịch Trình Đà Nẵng');
   });

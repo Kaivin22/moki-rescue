@@ -1,6 +1,8 @@
+import { NavigationCard } from '@/src/components/atoms/NavigationCard';
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DispatchSupportEntry } from '@/src/features/support/DispatchSupport';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
@@ -76,32 +78,25 @@ function HelpRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}`}
-    >
-      <View style={styles.icon}>
-        <Ionicons name={icon} size={22} color={Colors.primary} />
-      </View>
-      <View style={styles.flex}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={styles.rowSubtitle}>{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
-    </Pressable>
+    <NavigationCard title={title} description={subtitle} icon={icon} onPress={onPress} variant="grouped" />
   );
 }
 
 export default function HelpCenterScreen() {
+  const { desktop } = useResponsiveLayout();
   const router = useRouter();
   const c = useCopy(COPY);
   const en = useI18n((state) => state.language === 'en');
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.header} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.hero}>
           <View style={styles.heroIcon}>
             <Ionicons name="help-buoy-outline" size={32} color={Colors.primaryDark} />

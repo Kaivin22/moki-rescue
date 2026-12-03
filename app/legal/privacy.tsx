@@ -1,3 +1,4 @@
+import { PageWidths, useResponsiveLayout } from '@/src/components/layout/useResponsiveLayout';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/src/components/atoms/ScreenHeader';
@@ -88,11 +89,17 @@ const COPY = {
 } as const;
 
 export default function PrivacyScreen() {
+  const { desktop } = useResponsiveLayout();
   const c = useCopy(COPY);
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title={c.header} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          desktop && { width: '100%', maxWidth: PageWidths.standard, alignSelf: 'center', padding: 32 },
+        ]}
+      >
         <Text style={styles.title}>{c.title}</Text>
         <Text style={styles.meta}>
           {c.version} {LEGAL_VERSION}
