@@ -402,37 +402,169 @@ public class OperatorService {
             java.time.Instant before,
             Long beforeId,
             int requestedLimit) {
+        return auditLogs(actor, before, beforeId, "all", null, null, requestedLimit);
+    }
+
+    public List<AuditLogResponse> auditLogs(
+            Actor actor,
+            java.time.Instant before,
+            Long beforeId,
+            String rawCategory,
+            String rawSearch,
+            Integer days,
+            int requestedLimit) {
         requireAdmin(actor);
         if ((before == null) != (beforeId == null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURSOR",
                     "Cursor audit phải có đủ thời gian và mã bản ghi.");
         }
-        int limit = Math.max(1, Math.min(requestedLimit, 100));
-        if (before == null) {
-            return jdbc.query("""
-                    SELECT log.id, profile.display_name, log.action, log.entity_type,
-                           log.entity_id, log.created_at
-                    FROM public.audit_logs log
-                    LEFT JOIN public.profiles profile ON profile.id = log.actor_id
-                    ORDER BY log.created_at DESC, log.id DESC
-                    LIMIT ?
-                    """, (rs, rowNum) -> new AuditLogResponse(
-                    rs.getLong("id"), rs.getString("display_name"), rs.getString("action"),
-                    rs.getString("entity_type"), rs.getString("entity_id"),
-                    rs.getTimestamp("created_at").toInstant()), limit);
+        String category = rawCategory == null || rawCategory.isBlank() ? "all" : rawCategory.trim().toLowerCase();
+        if (!List.of("all", "rescue", "dispatch", "partner", "support", "account").contains(category)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILTER", "Nhóm lọc nhật ký không hợp lệ.");
         }
-        return jdbc.query("""
+        int limit = Math.max(1, Math.min(requestedLimit, 100));
+        StringBuilder sql = new StringBuilder("""
                 SELECT log.id, profile.display_name, log.action, log.entity_type,
                        log.entity_id, log.created_at
                 FROM public.audit_logs log
                 LEFT JOIN public.profiles profile ON profile.id = log.actor_id
-                WHERE (log.created_at, log.id) < (?, ?)
-                ORDER BY log.created_at DESC, log.id DESC
-                LIMIT ?
-                """, (rs, rowNum) -> new AuditLogResponse(
+                WHERE TRUE
+                """);
+        java.util.ArrayList<Object> params = new java.util.ArrayList<>();
+        if (before != null) {
+            sql.append(" AND (log.created_at, log.id) < (?, ?)");
+            params.add(java.sql.Timestamp.from(before));
+            params.add(beforeId);
+        }
+        if (days != null && days > 0) {
+            int clampedDays = Math.min(days, 365);
+            sql.append(" AND log.created_at >= ?");
+            params.add(java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(clampedDays))));
+        }
+        switch (category) {
+            case "rescue" -> sql.append("""
+                     AND log.entity_type IN ('rescue_request', 'case_attention_flag', 'review')
+                     AND log.action NOT LIKE 'dispatch.%'
+                     AND log.action NOT LIKE 'offer.%'
+                     AND log.action <> 'request.provider_start_timeout'
+                    """);
+            case "dispatch" -> sql.append("""
+                     AND (log.entity_type = 'dispatch_offer'
+                       OR log.action LIKE 'dispatch.%'
+                       OR log.action LIKE 'offer.%'
+                       OR log.action IN ('provider.available', 'provider.unavailable', 'request.provider_start_timeout'))
+                    """);
+            case "partner" -> sql.append("""
+                     AND log.entity_type IN ('rescue_team', 'provider', 'shop_application', 'team_invitation', 'service_type')
+                     AND log.action NOT IN ('provider.available', 'provider.unavailable')
+                    """);
+            case "support" -> sql.append("""
+                     AND log.entity_type IN ('support_ticket', 'incident_report', 'announcement', 'support_contact')
+                    """);
+            case "account" -> sql.append(" AND log.entity_type = 'profile'");
+            default -> {
+            }
+        }
+        if (rawSearch != null && !rawSearch.isBlank()) {
+            String pattern = "%" + rawSearch.trim().toLowerCase() + "%";
+            sql.append("""
+                     AND (LOWER(COALESCE(profile.display_name, '')) LIKE ?
+                       OR LOWER(log.action) LIKE ?
+                       OR LOWER(log.entity_type) LIKE ?
+                       OR LOWER(COALESCE(log.entity_id, '')) LIKE ?)
+                    """);
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+        sql.append(" ORDER BY log.created_at DESC, log.id DESC LIMIT ?");
+        params.add(limit);
+        return jdbc.query(sql.toString(), (rs, rowNum) -> new AuditLogResponse(
                 rs.getLong("id"), rs.getString("display_name"), rs.getString("action"),
                 rs.getString("entity_type"), rs.getString("entity_id"),
-                rs.getTimestamp("created_at").toInstant()), java.sql.Timestamp.from(before), beforeId, limit);
+                rs.getTimestamp("created_at").toInstant()), params.toArray());
+    }
+
+    public List<LiveOfferWave> dispatchOffers(
+            Actor actor,
+            String rawStatus,
+            String rawSearch,
+            Integer days,
+            int requestedLimit) {
+        requireAdmin(actor);
+        String status = rawStatus == null || rawStatus.isBlank() ? "all" : rawStatus.trim().toLowerCase();
+        if (!List.of("all", "pending", "accepted", "declined", "expired", "withdrawn").contains(status)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILTER", "Trạng thái đề nghị không hợp lệ.");
+        }
+        int limit = Math.max(1, Math.min(requestedLimit, 100));
+        StringBuilder sql = new StringBuilder("""
+                SELECT offer.id AS offer_id,
+                       offer.request_id,
+                       CASE WHEN ? = 'en' THEN st.label_en ELSE st.label_vi END AS service_label,
+                       rr.pickup_area_label,
+                       rr.status AS request_status,
+                       offer.provider_id,
+                       pm.display_name AS provider_name,
+                       team.name AS team_name,
+                       offer.status AS offer_status,
+                       offer.road_distance_m,
+                       offer.eta_seconds,
+                       offer.offered_at,
+                       offer.expires_at,
+                       offer.responded_at
+                FROM public.dispatch_offers offer
+                JOIN public.rescue_requests rr ON rr.id = offer.request_id
+                JOIN public.service_types st ON st.code = rr.service_code
+                JOIN public.provider_members pm ON pm.user_id = offer.provider_id
+                JOIN public.rescue_teams team ON team.id = offer.team_id
+                WHERE TRUE
+                """);
+        java.util.ArrayList<Object> params = new java.util.ArrayList<>();
+        params.add(actor.locale());
+        if (!"all".equals(status)) {
+            sql.append(" AND offer.status = ?");
+            params.add(status);
+        }
+        if (days != null && days > 0) {
+            int clampedDays = Math.min(days, 365);
+            sql.append(" AND offer.offered_at >= ?");
+            params.add(java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(clampedDays))));
+        }
+        if (rawSearch != null && !rawSearch.isBlank()) {
+            String pattern = "%" + rawSearch.trim().toLowerCase() + "%";
+            sql.append("""
+                     AND (LOWER(pm.display_name) LIKE ?
+                       OR LOWER(team.name) LIKE ?
+                       OR LOWER(st.label_vi) LIKE ?
+                       OR LOWER(st.label_en) LIKE ?
+                       OR LOWER(COALESCE(rr.pickup_area_label, '')) LIKE ?
+                       OR LOWER(CAST(offer.request_id AS TEXT)) LIKE ?)
+                    """);
+            for (int i = 0; i < 6; i++) {
+                params.add(pattern);
+            }
+        }
+        sql.append(" ORDER BY offer.offered_at DESC, offer.id DESC LIMIT ?");
+        params.add(limit);
+        return jdbc.query(sql.toString(), (rs, rowNum) -> {
+            var respondedAt = rs.getTimestamp("responded_at");
+            return new LiveOfferWave(
+                    rs.getObject("offer_id", UUID.class),
+                    rs.getObject("request_id", UUID.class),
+                    rs.getString("service_label"),
+                    rs.getString("pickup_area_label"),
+                    rs.getString("request_status"),
+                    rs.getObject("provider_id", UUID.class),
+                    rs.getString("provider_name"),
+                    rs.getString("team_name"),
+                    rs.getString("offer_status"),
+                    rs.getInt("road_distance_m"),
+                    rs.getInt("eta_seconds"),
+                    rs.getTimestamp("offered_at").toInstant(),
+                    rs.getTimestamp("expires_at").toInstant(),
+                    respondedAt == null ? null : respondedAt.toInstant());
+        }, params.toArray());
     }
 
     public UUID createTeam(Actor actor, CreateTeamRequest input) {

@@ -27,6 +27,7 @@ import com.danang.motorescue.model.ApiModels.ProviderDecisionRequest;
 import com.danang.motorescue.model.ApiModels.TeamLocationRequest;
 import com.danang.motorescue.model.ApiModels.AuditLogResponse;
 import com.danang.motorescue.model.ApiModels.LiveDispatchSnapshot;
+import com.danang.motorescue.model.ApiModels.LiveOfferWave;
 import com.danang.motorescue.service.ActorService;
 import com.danang.motorescue.service.ActorService.Actor;
 import com.danang.motorescue.service.OperatorService;
@@ -121,8 +122,21 @@ public class OperatorController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) Instant before,
             @RequestParam(required = false) Long beforeId,
+            @RequestParam(defaultValue = "all") String category,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer days,
             @RequestParam(defaultValue = "50") int limit) {
-        return operator.auditLogs(admin(jwt), before, beforeId, limit);
+        return operator.auditLogs(admin(jwt), before, beforeId, category, search, days, limit);
+    }
+
+    @GetMapping("/dispatch-offers")
+    List<LiveOfferWave> dispatchOffers(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "all") String status,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer days,
+            @RequestParam(defaultValue = "50") int limit) {
+        return operator.dispatchOffers(admin(jwt), status, search, days, limit);
     }
 
     @PostMapping("/teams")

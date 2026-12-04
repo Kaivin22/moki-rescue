@@ -33,11 +33,35 @@ function submissionId(ref: { current: { key: string; id: string } | null }, payl
 }
 export function SupportListScreen() {
   const router = useRouter();
+  const client = useQueryClient();
   const en = useI18n((state) => state.language === 'en');
   const profile = useAuthStore((state) => state.profile);
   const admin = profile?.role === 'admin';
   const [status, setStatus] = useState('all');
   const live = useLiveScreen();
+  const removeTicket = useMutation({
+    mutationFn: (ticketId: string) => api.deleteTicket(ticketId),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['communication'] });
+      void client.invalidateQueries({ queryKey: ['live-support'] });
+    },
+  });
+  const confirmRemove = (ticketId: string, subject: string) => {
+    appDialog.alert(
+      en ? 'Delete conversation?' : 'Xóa phiếu / hội thoại?',
+      en
+        ? `Permanently delete "${subject}" and all of its messages?`
+        : `Xóa vĩnh viễn "${subject}" cùng toàn bộ tin nhắn và ảnh đính kèm?`,
+      [
+        { text: en ? 'Cancel' : 'Hủy', style: 'cancel' },
+        {
+          text: en ? 'Delete' : 'Xóa',
+          style: 'destructive',
+          onPress: () => removeTicket.mutateAsync(ticketId),
+        },
+      ],
+    );
+  };
   const query = useInfiniteQuery({
     queryKey: ['communication', profile?.id, 'tickets', status],
     initialPageParam: undefined as Cursor | undefined,
@@ -100,14 +124,24 @@ export function SupportListScreen() {
             item.ownerName,
             statusLabel(item.status, en),
             dateText(item.updatedAt, en),
-            <AppButton
-              key="cell-4"
-              title={en ? 'Open' : 'Mở'}
-              size="sm"
-              fullWidth={false}
-              variant="outline"
-              onPress={() => router.push(('/support/' + item.id) as Href)}
-            />,
+            <View key="cell-4" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <AppButton
+                title={en ? 'Open' : 'Mở'}
+                size="sm"
+                fullWidth={false}
+                variant="outline"
+                onPress={() => router.push(('/support/' + item.id) as Href)}
+              />
+              {admin && !item.incidentId ? (
+                <AppButton
+                  title={en ? 'Delete' : 'Xóa'}
+                  size="sm"
+                  fullWidth={false}
+                  variant="destructive"
+                  onPress={() => confirmRemove(item.id, item.subject)}
+                />
+              ) : null}
+            </View>,
           ],
           mobile: (
             <NavigationCard
@@ -291,9 +325,17 @@ function SupportDetail({ id }: { id: string }) {
       void refresh();
     },
   });
+  const remove = useMutation({
+    mutationFn: () => api.deleteTicket(id),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['communication'] });
+      void client.invalidateQueries({ queryKey: ['live-support'] });
+      router.replace('/support' as Href);
+    },
+  });
   const ticket = query.data;
   const closed = ticket?.status === 'resolved' || ticket?.status === 'dismissed';
-  const busy = reply.isPending || decision.isPending;
+  const busy = reply.isPending || decision.isPending || remove.isPending;
   const rows = [
     ...new Map(
       (messages.data?.pages.flatMap((page) => page.items) ?? []).map((item) => [item.id, item]),
@@ -484,6 +526,38 @@ function SupportDetail({ id }: { id: string }) {
                     onPress={() => decision.mutate(value)}
                   />
                 ))}
+            </View>
+          )}
+          {admin && !ticket.incidentId && (
+            <View style={s.card}>
+              <Text style={s.title}>{en ? 'Delete conversation' : 'Xóa hội thoại hỗ trợ'}</Text>
+              <Text style={s.body}>
+                {en
+                  ? 'Permanently delete this support ticket, its messages, and attached photos.'
+                  : 'Xóa vĩnh viễn phiếu hỗ trợ này cùng toàn bộ tin nhắn và ảnh đính kèm.'}
+              </Text>
+              <AppButton
+                title={en ? 'Delete conversation' : 'Xóa hội thoại'}
+                variant="destructive"
+                loading={remove.isPending}
+                disabled={busy}
+                onPress={() =>
+                  appDialog.alert(
+                    en ? 'Delete conversation?' : 'Xóa hội thoại?',
+                    en
+                      ? 'This action cannot be undone.'
+                      : 'Thao tác này không thể hoàn tác. Bạn chắc chắn muốn xóa?',
+                    [
+                      { text: en ? 'Cancel' : 'Hủy', style: 'cancel' },
+                      {
+                        text: en ? 'Delete' : 'Xóa',
+                        style: 'destructive',
+                        onPress: () => remove.mutateAsync(),
+                      },
+                    ],
+                  )
+                }
+              />
             </View>
           )}
         </>

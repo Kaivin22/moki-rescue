@@ -5,7 +5,7 @@ import { useLiveScreen } from '@/src/features/communications/shared';
 import { rescueApi } from '@/src/features/rescue/api/rescueApi';
 import { useReduceMotion } from '@/src/hooks/useReduceMotion';
 import { useI18n } from '@/src/i18n';
-import type { LiveOfferWave, LiveProviderSlot } from '@/src/types/rescue';
+import type { LiveProviderSlot } from '@/src/types/rescue';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
@@ -68,21 +68,6 @@ function formatRemainingSeconds(expiresAt: string | null, nowMs: number): number
   return Math.max(0, Math.ceil((target - nowMs) / 1000));
 }
 
-function offerStatusLabel(status: LiveOfferWave['offerStatus'], en: boolean): string {
-  switch (status) {
-    case 'pending':
-      return en ? 'Priority offer active' : 'Đang gửi ưu tiên';
-    case 'accepted':
-      return en ? 'Accepted' : 'Đã nhận ca';
-    case 'declined':
-      return en ? 'Declined' : 'Đã từ chối';
-    case 'expired':
-      return en ? 'Timed out' : 'Hết hạn';
-    case 'withdrawn':
-      return en ? 'Withdrawn' : 'Đã thu hồi';
-  }
-}
-
 export function LiveDispatchBoard() {
   const { desktop } = useResponsiveLayout();
   const router = useRouter();
@@ -115,7 +100,6 @@ export function LiveDispatchBoard() {
   }, [live]);
 
   const providers = useMemo(() => query.data?.providers ?? [], [query.data?.providers]);
-  const recentOffers = useMemo(() => query.data?.recentOffers ?? [], [query.data?.recentOffers]);
 
   const prioritized = useMemo(() => providers.filter((p) => p.pendingOfferId !== null), [providers]);
   const onlineWaiting = useMemo(
@@ -151,26 +135,36 @@ export function LiveDispatchBoard() {
             </Text>
           </View>
         </View>
-        {offlineProviders.length > 0 ? (
+        <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              showOffline ? (en ? 'Hide offline' : 'Ẩn ngoại tuyến') : en ? 'Show all' : 'Hiện tất cả'
-            }
-            onPress={() => setShowOffline((prev) => !prev)}
+            accessibilityLabel={en ? 'View offer transfer log' : 'Xem nhật ký chuyển lượt'}
+            onPress={() => router.push('/operator/audit?tab=offers' as Href)}
             style={styles.toggleChip}
           >
-            <Text style={styles.toggleText}>
-              {showOffline
-                ? en
-                  ? 'Active only'
-                  : 'Chỉ hiện đang trực'
-                : en
-                  ? `Show offline (${offlineProviders.length})`
-                  : `Hiện ngoại tuyến (${offlineProviders.length})`}
-            </Text>
+            <Text style={styles.toggleText}>{en ? 'Offer log →' : 'Nhật ký chuyển lượt →'}</Text>
           </Pressable>
-        ) : null}
+          {offlineProviders.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                showOffline ? (en ? 'Hide offline' : 'Ẩn ngoại tuyến') : en ? 'Show all' : 'Hiện tất cả'
+              }
+              onPress={() => setShowOffline((prev) => !prev)}
+              style={styles.toggleChip}
+            >
+              <Text style={styles.toggleText}>
+                {showOffline
+                  ? en
+                    ? 'Active only'
+                    : 'Chỉ hiện đang trực'
+                  : en
+                    ? `Show offline (${offlineProviders.length})`
+                    : `Hiện ngoại tuyến (${offlineProviders.length})`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.kpiRow}>
@@ -369,66 +363,6 @@ export function LiveDispatchBoard() {
           })}
         </View>
       )}
-
-      {recentOffers.length > 0 ? (
-        <View style={styles.cascadeWrap}>
-          <Text style={styles.subHeading}>
-            {en ? 'Recent exclusive offer sequence' : 'Nhật ký chuyển lượt đề nghị gần đây'}
-          </Text>
-          {recentOffers.slice(0, 8).map((offer) => {
-            const isPending = offer.offerStatus === 'pending';
-            const remaining = isPending ? formatRemainingSeconds(offer.expiresAt, nowMs) : null;
-            return (
-              <Pressable
-                key={offer.offerId}
-                accessibilityRole="button"
-                accessibilityLabel={`${offer.providerName} ${offerStatusLabel(offer.offerStatus, en)}`}
-                onPress={() => router.push(`/rescue/${offer.requestId}` as Href)}
-                style={[styles.offerRow, isPending && styles.offerRowPending]}
-              >
-                <View style={styles.flex}>
-                  <Text style={styles.offerLineTitle} numberOfLines={1}>
-                    {offer.providerName} ({offer.teamName})
-                  </Text>
-                  <Text style={styles.muted} numberOfLines={1}>
-                    {offer.serviceLabel} · {(offer.roadDistanceM / 1000).toFixed(1)} km ·{' '}
-                    {Math.max(1, Math.ceil(offer.etaSeconds / 60))} {en ? 'min' : 'phút'} ·{' '}
-                    {new Date(offer.offeredAt).toLocaleTimeString(en ? 'en-GB' : 'vi-VN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      second: '2-digit',
-                    })}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.offerPill,
-                    offer.offerStatus === 'pending'
-                      ? styles.statePriority
-                      : offer.offerStatus === 'accepted'
-                        ? styles.stateReady
-                        : styles.stateOffline,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.offerPillText,
-                      offer.offerStatus === 'pending'
-                        ? { color: Colors.amber }
-                        : offer.offerStatus === 'accepted'
-                          ? { color: Colors.success }
-                          : { color: Colors.textSecondary },
-                    ]}
-                  >
-                    {offerStatusLabel(offer.offerStatus, en)}
-                    {remaining != null ? ` · ${remaining}s` : ''}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -455,6 +389,12 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     flex: 1,
     minWidth: 220,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    flexWrap: 'wrap',
   },
   flex: { flex: 1, minWidth: 0 },
   boardTitle: { ...Typography.h3, color: Colors.textPrimary },
@@ -620,32 +560,4 @@ const styles = StyleSheet.create({
   stateOffline: { backgroundColor: Colors.surface },
   stateText: { ...Typography.caption },
   stateOfflineText: { ...Typography.caption, color: Colors.textMuted },
-  cascadeWrap: {
-    gap: Spacing.xs,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.border,
-  },
-  offerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  offerRowPending: {
-    backgroundColor: Colors.amberSoft,
-    borderColor: Colors.amber,
-  },
-  offerLineTitle: { ...Typography.bodyBold, color: Colors.textPrimary },
-  offerPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-  },
-  offerPillText: { ...Typography.caption },
 });

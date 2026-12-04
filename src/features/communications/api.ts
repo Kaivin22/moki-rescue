@@ -97,6 +97,7 @@ export const communicationApi = {
   ) => post<void>(`/api/support/tickets/${id}/messages`, input),
   status: (id: string, input: { version: number; status: TicketStatus; note: string }) =>
     post<void>(`/api/support/tickets/${id}/status`, input),
+  deleteTicket: (id: string) => apiRequest<void>(`/api/support/tickets/${id}`, { method: 'DELETE' }),
   announcements: (cursor?: Cursor) =>
     apiRequest<Page<Announcement>>(`/api/operator/announcements?${params(cursor)}`),
   announcement: (id: string) => apiRequest<Announcement>(`/api/operator/announcements/${id}`),

@@ -134,6 +134,7 @@ function LiveSupportBubbleInner() {
 
   const [open, setOpen] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [pendingDeleteTicket, setPendingDeleteTicket] = useState<Ticket | null>(null);
   const [input, setInput] = useState('');
   const [pickedImage, setPickedImage] = useState<PickedChatImage | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -166,24 +167,25 @@ function LiveSupportBubbleInner() {
 
   const effectiveTicketId = useMemo(() => {
     if (isAdmin) return selectedTicketId;
-    return selectedTicketId ?? activeChats.find((t) => !t.incidentId)?.id ?? null;
+    if (selectedTicketId && activeChats.some((t) => t.id === selectedTicketId)) {
+      return selectedTicketId;
+    }
+    return activeChats.find((t) => !t.incidentId)?.id ?? null;
   }, [activeChats, isAdmin, selectedTicketId]);
 
-  // Customer/Provider: auto open or reuse live chat session when popup opens.
-  const openSessionMutation = useMutation({
-    mutationFn: () => communicationApi.openLiveChat(),
-    onSuccess: (ticket) => {
-      setSelectedTicketId(ticket.id);
+  const deleteTicketMutation = useMutation({
+    mutationFn: (ticketId: string) => communicationApi.deleteTicket(ticketId),
+    onSuccess: (_data, deletedId) => {
+      setPendingDeleteTicket(null);
+      if (selectedTicketId === deletedId) {
+        setSelectedTicketId(null);
+        setInput('');
+        setPickedImage(null);
+      }
       void queryClient.invalidateQueries({ queryKey: ['live-support'] });
+      void queryClient.invalidateQueries({ queryKey: ['communication'] });
     },
   });
-
-  useEffect(() => {
-    if (!open || isAdmin || effectiveTicketId || openSessionMutation.isPending || ticketsQuery.isLoading) {
-      return;
-    }
-    openSessionMutation.mutate();
-  }, [effectiveTicketId, isAdmin, open, openSessionMutation, ticketsQuery.isLoading]);
 
   // Subtle pulse animation when there is an unread reply or waiting customer.
   useEffect(() => {
@@ -491,6 +493,17 @@ function LiveSupportBubbleInner() {
                 </Pressable>
               ) : null}
 
+              {isAdmin && selectedTicket && !selectedTicket.incidentId ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={en ? 'Delete conversation' : 'Xóa hội thoại'}
+                  onPress={() => setPendingDeleteTicket(selectedTicket)}
+                  style={s.headerAction}
+                >
+                  <Ionicons name="trash-outline" size={20} color={Colors.white} />
+                </Pressable>
+              ) : null}
+
               {isAdmin && selectedTicketId ? (
                 <Pressable
                   accessibilityRole="button"
@@ -508,12 +521,66 @@ function LiveSupportBubbleInner() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={en ? 'Close' : 'Đóng'}
-                onPress={() => setOpen(false)}
+                onPress={() => {
+                  setPendingDeleteTicket(null);
+                  setOpen(false);
+                }}
                 style={s.headerAction}
               >
                 <Ionicons name="close" size={23} color={Colors.white} />
               </Pressable>
             </View>
+
+            {/* Inline delete confirmation banner for Admin */}
+            {isAdmin && pendingDeleteTicket ? (
+              <View style={s.deleteConfirmBar}>
+                <View style={s.deleteConfirmCopy}>
+                  <Text style={s.deleteConfirmTitle}>
+                    {en
+                      ? `Delete chat with ${pendingDeleteTicket.ownerName}?`
+                      : `Xóa hội thoại với ${pendingDeleteTicket.ownerName}?`}
+                  </Text>
+                  <Text style={s.deleteConfirmBody}>
+                    {en
+                      ? 'All messages and photos in this conversation will be permanently removed.'
+                      : 'Toàn bộ tin nhắn và ảnh đính kèm trong hội thoại này sẽ bị xóa vĩnh viễn.'}
+                  </Text>
+                  {deleteTicketMutation.isError ? (
+                    <Text style={s.deleteConfirmError}>
+                      {deleteTicketMutation.error instanceof Error
+                        ? deleteTicketMutation.error.message
+                        : en
+                          ? 'Could not delete conversation.'
+                          : 'Không xóa được hội thoại.'}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={s.deleteConfirmActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={en ? 'Cancel deletion' : 'Hủy xóa hội thoại'}
+                    disabled={deleteTicketMutation.isPending}
+                    onPress={() => setPendingDeleteTicket(null)}
+                    style={s.deleteCancelBtn}
+                  >
+                    <Text style={s.deleteCancelText}>{en ? 'Cancel' : 'Hủy'}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={en ? 'Confirm delete conversation' : 'Xác nhận xóa hội thoại'}
+                    disabled={deleteTicketMutation.isPending}
+                    onPress={() => deleteTicketMutation.mutate(pendingDeleteTicket.id)}
+                    style={s.deleteConfirmBtn}
+                  >
+                    {deleteTicketMutation.isPending ? (
+                      <ActivityIndicator size="small" color={Colors.white} />
+                    ) : (
+                      <Text style={s.deleteConfirmText}>{en ? 'Delete' : 'Xóa'}</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
 
             {/* Body: Admin Inbox List OR Conversation */}
             {!showConversation ? (
@@ -577,7 +644,26 @@ function LiveSupportBubbleInner() {
                                 : 'Đã phản hồi'}
                           </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                        <View style={s.inboxRowRight}>
+                          {!ticket.incidentId ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                en
+                                  ? `Delete chat with ${ticket.ownerName}`
+                                  : `Xóa hội thoại với ${ticket.ownerName}`
+                              }
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                setPendingDeleteTicket(ticket);
+                              }}
+                              style={({ pressed }) => [s.inboxDeleteBtn, pressed && s.pressed]}
+                            >
+                              <Ionicons name="trash-outline" size={17} color={Colors.error} />
+                            </Pressable>
+                          ) : null}
+                          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                        </View>
                       </Pressable>
                     );
                   })
@@ -622,7 +708,7 @@ function LiveSupportBubbleInner() {
                   }
                   renderItem={renderMessage}
                   ListEmptyComponent={
-                    messagesQuery.isLoading || openSessionMutation.isPending ? (
+                    messagesQuery.isLoading ? (
                       <View style={s.centerPad}>
                         <ActivityIndicator color={ZALO_BLUE} />
                       </View>
@@ -1072,6 +1158,46 @@ const s = StyleSheet.create({
   inboxSubject: { ...Typography.caption, color: Colors.textSecondary },
   inboxStatus: { ...Typography.caption, fontSize: 11, color: Colors.textMuted },
   inboxStatusUrgent: { color: ZALO_BLUE_DARK, fontWeight: '700' },
+  inboxRowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  inboxDeleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.errorSoft,
+  },
+  deleteConfirmBar: {
+    backgroundColor: Colors.errorSoft,
+    borderBottomWidth: 1,
+    borderColor: Colors.errorBorder,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  deleteConfirmCopy: { gap: 2 },
+  deleteConfirmTitle: { ...Typography.bodyBold, color: Colors.error, fontSize: 13 },
+  deleteConfirmBody: { ...Typography.caption, color: Colors.textSecondary, fontSize: 12 },
+  deleteConfirmError: { ...Typography.caption, color: Colors.error, fontWeight: '600' },
+  deleteConfirmActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  deleteCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  deleteCancelText: { ...Typography.caption, color: Colors.textPrimary, fontWeight: '600' },
+  deleteConfirmBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.error,
+    minWidth: 64,
+    alignItems: 'center',
+  },
+  deleteConfirmText: { ...Typography.caption, color: Colors.white, fontWeight: '700' },
   centerPad: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
   emptyTitle: { ...Typography.bodyBold, color: Colors.textPrimary },
   emptyBody: { ...Typography.caption, color: Colors.textSecondary, textAlign: 'center' },

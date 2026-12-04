@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SupportTicketService {
+    private static final String LIVE_CHAT_DESCRIPTION = "Phiên chat hỗ trợ trực tuyến từ bong bóng chat Moki Rescue.";
     private static final String TICKET_SQL = """
             SELECT t.*, p.display_name AS owner_name FROM public.support_tickets t
             JOIN public.profiles p ON p.id = t.owner_id WHERE (t.owner_id = ? OR ?)
@@ -72,8 +73,12 @@ public class SupportTicketService {
     public Page<Ticket> list(Actor actor, String status, Instant before, UUID beforeId, int limit) {
         if (!List.of("all", "open", "waiting_user", "resolved", "dismissed").contains(status))
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STATUS", "Bộ lọc không hợp lệ.");
-        return page(jdbc, TICKET_SQL + " AND (? = 'all' OR t.status = ?)",
-                List.of(actor.id(), admin(actor), status, status), before, beforeId, limit, TICKET, Ticket::createdAt, Ticket::id);
+        boolean isAdmin = admin(actor);
+        return page(jdbc, TICKET_SQL
+                + " AND (? = 'all' OR t.status = ?)"
+                + " AND (NOT ? OR t.incident_id IS NOT NULL OR t.description <> ? OR EXISTS (SELECT 1 FROM public.support_messages m WHERE m.ticket_id = t.id))",
+                List.of(actor.id(), isAdmin, status, status, isAdmin, LIVE_CHAT_DESCRIPTION),
+                before, beforeId, limit, TICKET, Ticket::createdAt, Ticket::id);
     }
 
     public Ticket detail(Actor actor, UUID id) {
@@ -135,7 +140,7 @@ public class SupportTicketService {
             if (subject.length() > 160) {
                 subject = subject.substring(0, 160).trim();
             }
-            String description = "Phiên chat hỗ trợ trực tuyến từ bong bóng chat Moki Rescue.";
+            String description = LIVE_CHAT_DESCRIPTION;
             jdbc.update(
                     "INSERT INTO public.support_tickets(id, owner_id, subject, description) VALUES (?, ?, ?, ?)",
                     ticketId,
@@ -251,6 +256,24 @@ public class SupportTicketService {
             jdbc.update("INSERT INTO public.support_messages(id, ticket_id, author_id, author_role, body) VALUES (?, ?, ?, 'system', ?)", messageId, id, actor.id(), note);
             notifyOwner(ticket, "support-status:" + messageId, "Phiếu hỗ trợ đã cập nhật");
             audit.record(actor.id(), "support." + input.status(), "support_ticket", id);
+        });
+    }
+
+    public void delete(Actor actor, UUID id) {
+        requireAdmin(actor);
+        transactions.executeWithoutResult(tx -> {
+            Ticket ticket = locked(actor, id);
+            if (ticket.incidentId() != null) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "INCIDENT_TICKET_PROTECTED",
+                        "Không thể xóa phiếu gắn với khiếu nại chính thức. Hãy đóng phiếu trong mục khiếu nại.");
+            }
+            jdbc.update(
+                    "DELETE FROM public.user_notifications WHERE target_type = 'support' AND target_id = ?",
+                    id);
+            jdbc.update("DELETE FROM public.support_tickets WHERE id = ?", id);
+            audit.record(actor.id(), "support.deleted", "support_ticket", id);
         });
     }
 

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { BrandLogo } from '@/src/components/atoms/BrandLogo';
 import { useHasAppAccess } from '@/src/features/auth/access';
 import { NotificationEntry } from '@/src/features/communications/InboxScreens';
@@ -173,7 +173,7 @@ const copy = {
       ],
       [
         'Thuật toán điều phối công bằng',
-        'Xếp hạng theo vùng ETA kết hợp thời gian chờ và chống bỏ đói thợ, vừa nhanh cho khách vừa đều việc cho cửa hàng.',
+        'Xếp hạng theo vùng ETA kết hợp thời gian chờ và chống bỏ sót thợ, vừa nhanh cho khách vừa đều việc cho cửa hàng.',
       ],
       [
         'Bản đồ & vị trí theo thời gian thực',
@@ -199,7 +199,7 @@ const copy = {
     helpBody: 'Xem kênh liên hệ quản trị viên, giờ hỗ trợ hoặc gửi phiếu hỗ trợ trực tiếp.',
     terms: 'Điều khoản',
     privacy: 'Quyền riêng tư',
-    footer: 'Đồ án tốt nghiệp CNTT — Hệ thống điều phối cứu hộ xe máy tại Đà Nẵng',
+    footer: 'Hệ thống điều phối cứu hộ xe máy tại Đà Nẵng',
   },
   en: {
     navigation: 'Home navigation',
@@ -357,7 +357,7 @@ const copy = {
     helpBody: 'View administrator contacts, support hours, or submit a support ticket directly.',
     terms: 'Terms',
     privacy: 'Privacy',
-    footer: 'IT Graduation Project — Motorcycle Rescue Dispatch Platform in Da Nang',
+    footer: 'Motorcycle Rescue Dispatch Platform in Da Nang',
   },
 };
 
@@ -370,6 +370,65 @@ export function LandingPage() {
   const role = access ? profileRole : undefined;
   const [step, setStep] = useState(0);
   const page = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  const scrollToSection = (sectionId: string, event?: MouseEvent<HTMLAnchorElement>) => {
+    event?.preventDefault();
+    const container = page.current;
+    const target =
+      (container?.querySelector(`#${sectionId}`) as HTMLElement | null) ??
+      (typeof document !== 'undefined' ? document.getElementById(sectionId) : null);
+    if (!target) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = prefersReduced ? 'auto' : 'smooth';
+    const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 94;
+    const offset = sectionId === 'moki-main' ? 0 : headerHeight + 12;
+
+    // Walk up from target to find the actual scrolling element (handles .moki-landing,
+    // Expo Router wrappers on iOS Safari, or window scrolling).
+    let scroller: HTMLElement | null = null;
+    let node: HTMLElement | null = target.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = typeof window !== 'undefined' ? window.getComputedStyle(node) : null;
+      const overflowY = style?.overflowY ?? '';
+      const isScrollableY =
+        (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
+        node.scrollHeight > node.clientHeight + 2;
+      if (isScrollableY) {
+        scroller = node;
+        break;
+      }
+      node = node.parentElement;
+    }
+
+    if (scroller) {
+      const scrollerRect = scroller.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top =
+        sectionId === 'moki-main'
+          ? 0
+          : Math.max(0, scroller.scrollTop + (targetRect.top - scrollerRect.top) - offset);
+      if (typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top, behavior });
+      } else {
+        scroller.scrollTop = top;
+      }
+    } else if (typeof window !== 'undefined') {
+      const top =
+        sectionId === 'moki-main'
+          ? 0
+          : Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+      window.scrollTo({ top, behavior });
+    }
+
+    if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+      window.history.replaceState(null, '', `#${sectionId}`);
+    }
+  };
 
   const primary: { href: Href; title: string } =
     role === 'admin' || role === 'provider'
@@ -402,20 +461,28 @@ export function LandingPage() {
 
   return (
     <div ref={page} className="moki-landing" lang={language}>
-      <a className="moki-skip" href="#moki-main">
+      <a className="moki-skip" href="#moki-main" onClick={(e) => scrollToSection('moki-main', e)}>
         {c.skip}
       </a>
-      <header className="moki-public-header">
+      <header ref={headerRef} className="moki-public-header">
         <div className="moki-wrap moki-header-inner">
-          <a className="moki-brand" href="#moki-main">
+          <a className="moki-brand" href="#moki-main" onClick={(e) => scrollToSection('moki-main', e)}>
             <BrandLogo size={42} />
             <strong>Moki Rescue</strong>
           </a>
           <nav className="moki-public-nav" aria-label={c.navigation}>
-            <a href="#moki-services">{c.servicesLink}</a>
-            <a href="#moki-process">{c.processLink}</a>
-            <a href="#moki-why">{c.whyLink}</a>
-            <a href="#moki-support">{c.helpLink}</a>
+            <a href="#moki-services" onClick={(e) => scrollToSection('moki-services', e)}>
+              {c.servicesLink}
+            </a>
+            <a href="#moki-process" onClick={(e) => scrollToSection('moki-process', e)}>
+              {c.processLink}
+            </a>
+            <a href="#moki-why" onClick={(e) => scrollToSection('moki-why', e)}>
+              {c.whyLink}
+            </a>
+            <a href="#moki-support" onClick={(e) => scrollToSection('moki-support', e)}>
+              {c.helpLink}
+            </a>
           </nav>
           <div className="moki-header-actions">
             <button

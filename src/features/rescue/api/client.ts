@@ -41,6 +41,9 @@ export function isRescueConnectionError(error: unknown): boolean {
 
 const ENGLISH_API_ERRORS: Record<string, string> = {
   INVALID_USER_FILTER: 'Choose a valid account filter.',
+  INVALID_FILTER: 'Choose a valid log filter.',
+  INCIDENT_TICKET_PROTECTED:
+    'Tickets linked to formal complaints cannot be deleted. Close them in the complaint view instead.',
   INVALID_ATTACHMENT: 'Only JPG, PNG, or WebP images up to 2 MB are supported.',
   INVALID_INPUT: 'Please enter a message or attach a photo before sending.',
   USER_EMAIL_IN_USE: 'This email is already used by another account.',

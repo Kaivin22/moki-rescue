@@ -37,6 +37,7 @@ class CommunicationServiceTest {
         assertThatThrownBy(() -> inbox.withdraw(user, UUID.randomUUID(), 1)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> inbox.announcements(user, null, null, 30)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> support.changeStatus(user, UUID.randomUUID(), new ChangeStatus(0L, "resolved", "Resolved note"))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> support.delete(user, UUID.randomUUID())).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> support.reply(user, UUID.randomUUID(), new SendMessage(UUID.randomUUID(), "private", true))).isInstanceOf(ApiException.class);
         assertThat(jdbc.statements).isEmpty();
     }
@@ -154,6 +155,24 @@ class CommunicationServiceTest {
         assertThatThrownBy(() -> support.reply(customer, jdbc.ticket.id(), new SendMessage(UUID.randomUUID(), "Hello", false)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status().value()).isEqualTo(429));
         assertThat(jdbc.writes).isEmpty();
+    }
+    @Test void adminCanDeleteNonIncidentSupportTicketAndCleansNotifications() {
+        jdbc.ticket = ticket("open", 0);
+        support.delete(admin, jdbc.ticket.id());
+        assertThat(jdbc.writes).anyMatch(sql -> sql.contains("DELETE FROM public.user_notifications"));
+        assertThat(jdbc.writes).anyMatch(sql -> sql.contains("DELETE FROM public.support_tickets"));
+        assertThat(jdbc.writes).anyMatch(sql -> sql.contains("INSERT INTO public.audit_logs"));
+    }
+    @Test void adminCannotDeleteIncidentLinkedTicket() {
+        jdbc.ticket = new Ticket(UUID.randomUUID(), customer.id(), "Customer", UUID.randomUUID(),
+                "Incident", "Formal complaint", "open", 0, Instant.now(), Instant.now());
+        assertThatThrownBy(() -> support.delete(admin, jdbc.ticket.id()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("INCIDENT_TICKET_PROTECTED"));
+        assertThat(jdbc.writes).isEmpty();
+    }
+    @Test void adminSupportListExcludesEmptyLiveChatSessions() {
+        support.list(admin, "all", null, null, 30);
+        assertThat(jdbc.sql).contains("EXISTS (SELECT 1 FROM public.support_messages m WHERE m.ticket_id = t.id)");
     }
     private Actor actor(String role) { return new Actor(UUID.randomUUID(), role, role, "vi"); }
     private Ticket ticket(String status, long version) { return new Ticket(UUID.randomUUID(), customer.id(), "Customer", null, "Subject", "Description", status, version, Instant.now(), Instant.now()); }

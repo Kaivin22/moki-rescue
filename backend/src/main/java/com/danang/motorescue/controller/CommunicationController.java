@@ -72,6 +72,8 @@ public class CommunicationController {
     public void reply(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody SendMessage input) { support.reply(actors.require(jwt), id, input); }
     @PostMapping("/support/tickets/{id}/status") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void status(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody ChangeStatus input) { support.changeStatus(actors.requireRole(jwt, "admin"), id, input); }
+    @DeleteMapping("/support/tickets/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTicket(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) { support.delete(actors.requireRole(jwt, "admin"), id); }
 
     @GetMapping("/operator/announcements")
     public Page<Announcement> announcements(@AuthenticationPrincipal Jwt jwt,

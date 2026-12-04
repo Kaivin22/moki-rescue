@@ -23,6 +23,7 @@ import type {
   ProviderMember,
   ProviderDirectoryEntry,
   LiveDispatchSnapshot,
+  LiveOfferWave,
   AuditLogEntry,
   OperatorStatistics,
   CaseResolutionInput,
@@ -231,13 +232,39 @@ export const rescueApi = {
       method: 'POST',
       body: JSON.stringify({ decision, note }),
     }),
-  auditLogs: (cursor?: { before: string; beforeId: number }, limit = 50) => {
+  auditLogs: (
+    cursor?: { before: string; beforeId: number },
+    limit = 50,
+    filters?: { category?: string; search?: string; days?: number },
+  ) => {
     const query = new URLSearchParams({ limit: String(limit) });
     if (cursor) {
       query.set('before', cursor.before);
       query.set('beforeId', String(cursor.beforeId));
     }
+    if (filters?.category && filters.category !== 'all') {
+      query.set('category', filters.category);
+    }
+    if (filters?.search?.trim()) {
+      query.set('search', filters.search.trim());
+    }
+    if (filters?.days && filters.days > 0) {
+      query.set('days', String(filters.days));
+    }
     return apiRequest<AuditLogEntry[]>(`/api/operator/audit-logs?${query.toString()}`);
+  },
+  dispatchOffers: (filters?: { status?: string; search?: string; days?: number; limit?: number }) => {
+    const query = new URLSearchParams({ limit: String(filters?.limit ?? 50) });
+    if (filters?.status && filters.status !== 'all') {
+      query.set('status', filters.status);
+    }
+    if (filters?.search?.trim()) {
+      query.set('search', filters.search.trim());
+    }
+    if (filters?.days && filters.days > 0) {
+      query.set('days', String(filters.days));
+    }
+    return apiRequest<LiveOfferWave[]>(`/api/operator/dispatch-offers?${query.toString()}`);
   },
   createTeam: (input: { name: string; partnerReference: string; hotline: string; serviceRadiusKm: number }) =>
     apiRequest<{ teamId: string }>('/api/operator/teams', { method: 'POST', body: JSON.stringify(input) }),
