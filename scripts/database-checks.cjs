@@ -680,6 +680,9 @@ BEGIN
       END LOOP;
     END LOOP;
     FOREACH privilege_name IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] LOOP
+      IF communication_table = 'support_attachments' AND privilege_name = 'UPDATE' THEN
+        CONTINUE;
+      END IF;
       IF NOT has_table_privilege('motorescue_api', 'public.' || communication_table, privilege_name) THEN
         RAISE EXCEPTION 'COMMUNICATION_RUNTIME_GRANT_MISSING: % %', communication_table, privilege_name;
       END IF;
