@@ -41,19 +41,9 @@ app:
   http:
     connect-timeout: 3s
     read-timeout: 8s
-    assistant-read-timeout: 12s
-  assistant:
-    enabled: ${ASSISTANT_ENABLED:true}
-    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash-lite}
-    requests-per-minute: ${ASSISTANT_REQUESTS_PER_MINUTE:5}
-    requests-per-day: ${ASSISTANT_REQUESTS_PER_DAY:30}
-    max-output-tokens: ${ASSISTANT_MAX_OUTPUT_TOKENS:350}
   rate-limit:
     mutations-per-minute: ${API_MUTATIONS_PER_MINUTE:60}
     location-updates-per-minute: ${API_LOCATION_UPDATES_PER_MINUTE:15}
-    assistant-attempts-per-minute: ${API_ASSISTANT_ATTEMPTS_PER_MINUTE:10}
   rescue-policy:
     create-window: ${RESCUE_CREATE_WINDOW:10m}
     max-creates-per-window: ${RESCUE_MAX_CREATES_PER_WINDOW:3}

@@ -8,11 +8,10 @@ import org.junit.jupiter.api.Test;
 class OperationalLimitsTest {
     @Test
     void clampsLimitsToOperationalBounds() {
-        ApiRateLimitProperties properties = new ApiRateLimitProperties(1, 1_000, 0);
+        ApiRateLimitProperties properties = new ApiRateLimitProperties(1, 1_000);
 
         assertThat(properties.mutationsPerMinute()).isEqualTo(10);
         assertThat(properties.locationUpdatesPerMinute()).isEqualTo(120);
-        assertThat(properties.assistantAttemptsPerMinute()).isEqualTo(3);
     }
 
     @Test

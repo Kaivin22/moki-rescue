@@ -11,7 +11,6 @@ Spring Boot là ranh giới tin cậy duy nhất cho mutation nghiệp vụ. Mob
 - Kiểm tra state machine, optimistic version, xác nhận hai phía và báo giá.
 - Lọc theo bán kính cửa hàng và tính ETA từ điểm xuất phát đã chọn. Mỗi lời mời lưu điểm dùng để xếp hạng.
 - Quản lý mạng đối tác khép kín: mã hồ sơ nội bộ, checklist ngoại tuyến, năng lực, cứu hộ viên và quản trị viên vận hành. Chỉ kích hoạt đội khi đủ điều kiện; không lưu tài liệu pháp lý hoặc giấy tờ cá nhân.
-- Cung cấp trợ lý Gemini giới hạn trong cách dùng Moki Rescue, lọc input trước model, kiểm output sau model và không lưu nội dung chat.
 
 ## API chính
 
@@ -27,7 +26,6 @@ Hệ thống không thu phí và không tự khóa tài khoản. Sau khi đã x�
 phải liên hệ quản trị viên vận hành để dừng ca.
 - `/api/provider/*`: chọn điểm xuất phát, thống kê cá nhân, đề nghị và nhận ca. Hai endpoint GPS cũ trả 410 để app cũ dừng gửi.
 - `/api/operator/*`: hàng đợi, retry dispatch, tạo/checklist/kích hoạt đội đối tác, phân vai trò, review gần đây và xử lý cảnh báo chất lượng.
-- `/api/assistant/message`: trợ lý trong app cho tài khoản active, quota theo phút/ngày.
 
 ### Cửa hàng, duyệt cứu hộ viên và quyền riêng tư (V10)
 

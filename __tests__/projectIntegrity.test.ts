@@ -35,12 +35,7 @@ describe('project integrity', () => {
     expect(config).not.toContain('GEMINI_API_KEY');
     expect(config).not.toContain('WEATHER_API');
     expect(config).not.toContain('routingBaseUrls');
-    const assistantClient = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'features', 'assistant', 'api', 'assistantApi.ts'),
-      'utf8',
-    );
-    expect(assistantClient).not.toContain('generativelanguage.googleapis.com');
-    expect(assistantClient).toContain("'/api/assistant/message'");
+    expect(fs.existsSync(path.join(process.cwd(), 'src', 'features', 'assistant'))).toBe(false);
     const pushRegistration = fs.readFileSync(
       path.join(process.cwd(), 'src', 'features', 'notifications', 'pushNotifications.ts'),
       'utf8',
@@ -181,7 +176,7 @@ describe('project integrity', () => {
     expect(backendConfig).toContain('PROVIDER_LOCATION_MAX_ACCURACY_METERS');
   });
 
-  it('keeps consent versioned and Gemini server-side', () => {
+  it('keeps consent versioned and removes legacy AI assistant configuration', () => {
     const access = fs.readFileSync(path.join(process.cwd(), 'src', 'features', 'auth', 'access.ts'), 'utf8');
     const backendConfig = fs.readFileSync(
       path.join(process.cwd(), 'backend', 'src', 'main', 'resources', 'application.yml'),
@@ -189,7 +184,7 @@ describe('project integrity', () => {
     );
     expect(access).toContain('profile.terms_version === LEGAL_VERSION');
     expect(backendConfig).toContain('current-version: ${TERMS_VERSION:2026-08-22}');
-    expect(backendConfig).toContain('api-key: ${GEMINI_API_KEY:}');
+    expect(backendConfig).not.toContain('GEMINI_API_KEY');
   });
 });
 

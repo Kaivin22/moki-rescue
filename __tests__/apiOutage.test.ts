@@ -97,7 +97,7 @@ describe('API service-outage handling (mock network, no Supabase mutation)', () 
     await expect(apiRequest('/api/requests')).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
   });
 
-  it.each(['ROUTING_UNAVAILABLE', 'ASSISTANT_UNAVAILABLE', 'ASSISTANT_NOT_CONFIGURED'])(
+  it.each(['ROUTING_UNAVAILABLE'])(
     'preserves useful service-specific classification %s without raw server details',
     async (code) => {
       fetchMock.mockResolvedValue(response(503, { code, message: 'PRIVATE service diagnostics' }));

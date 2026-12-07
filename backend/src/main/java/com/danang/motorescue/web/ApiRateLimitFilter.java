@@ -75,7 +75,6 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static String category(String uri) {
-        if (uri.startsWith("/api/assistant/")) return "assistant";
         if (uri.equals("/api/provider/location") || uri.matches("^/api/provider/requests/[^/]+/(live-)?location$")) {
             return "location";
         }
@@ -84,7 +83,6 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private int limit(String category) {
         return switch (category) {
-            case "assistant" -> properties.assistantAttemptsPerMinute();
             case "location" -> properties.locationUpdatesPerMinute();
             default -> properties.mutationsPerMinute();
         };

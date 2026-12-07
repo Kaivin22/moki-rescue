@@ -1,6 +1,5 @@
 package com.danang.motorescue;
 
-import com.danang.motorescue.config.AssistantProperties;
 import com.danang.motorescue.config.ApiRateLimitProperties;
 import com.danang.motorescue.config.CaseLifecycleProperties;
 import com.danang.motorescue.config.MatchingProperties;
@@ -18,7 +17,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableConfigurationProperties({
         RoutingProperties.class,
         MatchingProperties.class,
-        AssistantProperties.class,
         ApiRateLimitProperties.class,
         CaseLifecycleProperties.class,
         RescuePolicyProperties.class,

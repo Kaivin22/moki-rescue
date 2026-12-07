@@ -30,10 +30,6 @@ const COPY = {
         'Dữ liệu dùng để xác thực, ghép ca, định tuyến, cập nhật trạng thái, báo giá và giải quyết tranh chấp. Supabase xử lý xác thực/dữ liệu; OSRM nhận tọa độ tính tuyến. Nhà cung cấp tile nhận yêu cầu tải khu vực đang xem và địa chỉ mạng. Khi bấm dẫn đường, điểm đích được gửi cho Google Maps; quyền vị trí và dữ liệu trong Google Maps do dịch vụ đó xử lý.',
       ],
       [
-        'Trợ lý Moki Rescue',
-        'Khi bạn hỏi cách dùng ứng dụng hoặc quy trình cứu hộ, backend gửi câu hỏi tới Gemini để tạo câu trả lời. Câu ngoài phạm vi, chẩn đoán xe và tình huống khẩn cấp được xử lý cục bộ trước khi gọi Gemini. Moki Rescue không lưu câu hỏi, câu trả lời hoặc lịch sử ChatBox; chỉ lưu mã tài khoản và thời điểm dùng quota tối đa 2 ngày.',
-      ],
-      [
         'Chia sẻ',
         'Vị trí và nội dung ca không công khai. Đội chỉ thấy khu vực gần đúng trước khi nhận; cứu hộ viên trúng ca mới nhận vị trí chính xác. Moki Rescue không bán dữ liệu cá nhân hoặc dùng hồ sơ cứu hộ để quảng cáo.',
       ],
@@ -67,10 +63,6 @@ const COPY = {
       [
         'Purpose and processors',
         'Data supports authentication, matching, routing, status, quotes and disputes. Supabase processes authentication/data; OSRM receives route coordinates. Tile providers receive requests for the viewed area and network addresses. Tapping navigation sends the destination to Google Maps; location permissions and data within Google Maps are handled by that service.',
-      ],
-      [
-        'Moki Rescue assistant',
-        'When you ask how to use the app or its rescue process, the backend sends the question to Gemini to generate a reply. Off-topic questions, vehicle diagnosis requests, and emergencies are handled locally before any Gemini call. Moki Rescue does not store questions, replies, or ChatBox history; only the account ID and quota-use timestamp are retained for at most two days.',
       ],
       [
         'Sharing',

@@ -31,7 +31,7 @@ import com.danang.motorescue.support.LocalPostgis;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 @SpringBootTest(properties = {
-        "app.routing.motorbike-base-url=https://routing.example.invalid", "app.assistant.enabled=false",
+        "app.routing.motorbike-base-url=https://routing.example.invalid",
         "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://auth.example.invalid/auth/v1",
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://auth.example.invalid/jwks",
         "app.legal.current-version=2026-08-22"

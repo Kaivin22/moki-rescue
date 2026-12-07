@@ -31,15 +31,4 @@ public class HttpClientConfig {
         factory.setReadTimeout(readTimeout);
         return builder.requestFactory(factory).build();
     }
-
-    @Bean
-    RestClient geminiRestClient(
-            RestClient.Builder builder,
-            @Value("${app.http.connect-timeout:3s}") Duration connectTimeout,
-            @Value("${app.http.assistant-read-timeout:12s}") Duration readTimeout) {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
-        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
-        factory.setReadTimeout(readTimeout);
-        return builder.requestFactory(factory).build();
-    }
 }

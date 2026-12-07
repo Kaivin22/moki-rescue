@@ -46,8 +46,7 @@ MVP chưa thu tiền trong ứng dụng. Cứu hộ viên gửi báo giá, khác
 - Push notification theo cài đặt thiết bị, tự đồng bộ token rollover, kiểm tra Expo receipt để dừng token không còn hợp lệ; onboarding, giao diện vi/en, consent versioned, yêu cầu xóa tài khoản và quy trình xác minh đội đối tác có audit.
 - Admin chỉnh được nội dung catalog nghiệp vụ song ngữ và trạng thái nhận ca; layout giao diện vẫn được kiểm soát trong codebase.
 - Admin có danh sách nhân sự đội, khiếu nại, cờ cần can thiệp và audit phân trang.
-- Hộp thông báo, phiếu hỗ trợ trao đổi với admin và thông báo chung theo nhóm vai trò; xem [phạm vi và giới hạn](./docs/COMMUNICATIONS.md).
-- ChatBox Gemini dạng bong bóng nổi chỉ hướng dẫn cách dùng Moki Rescue/quy trình trong app; câu ngoài lề, chẩn đoán xe và khẩn cấp được chặn cục bộ trước khi dùng quota.
+- Hộp thông báo, phiếu hỗ trợ và bong bóng trò chuyện trực tuyến với quản trị viên (hỗ trợ đính kèm ảnh); xem [phạm vi và giới hạn](./docs/COMMUNICATIONS.md).
 
 Thanh toán, ví, AI chẩn đoán, chatbot kiến thức chung, dashboard web và marketplace mở không thuộc MVP.
 
@@ -55,7 +54,7 @@ Thanh toán, ví, AI chẩn đoán, chatbot kiến thức chung, dashboard web v
 
 ```text
 app/                 Expo Router screens theo vai trò
-src/features/        Auth, location, notification, rescue và trợ lý trong app
+src/features/        Auth, location, notification, rescue và hỗ trợ trực tuyến
 src/components/      UI/map adapter dùng chung
 backend/             Spring Boot 3 / Java 21 - cổng mutation tin cậy
 scripts/             Database runbook, verify, bootstrap và retention

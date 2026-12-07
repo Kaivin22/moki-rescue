@@ -3,7 +3,7 @@
 ## Mô hình tin cậy
 
 - Mobile là client không tin cậy. Supabase publishable/anon key và Maps key có thể xuất hiện trong binary; an toàn đến từ RLS, API authorization, quota và key restriction.
-- Database credential, Expo access token, Gemini key và mọi secret server chỉ nằm trong secret manager của backend.
+- Database credential, Expo access token và mọi secret server chỉ nằm trong secret manager của backend.
 - Đăng ký công khai luôn tạo vai trò `customer`. Chỉ admin đã bootstrap theo đúng một số điện thoại mới có thể cấp vai trò nội bộ.
 - Admin tra cứu chính xác tài khoản bằng số đăng nhập qua backend; hàm SQL tối thiểu không mở cho client, không trả lại số điện thoại và audit chỉ ghi UUID tài khoản được tra.
 - Provider không có form tự đăng ký hoặc tài khoản dùng chung. Mỗi người tự xác thực OTP một lần, sau đó admin mới gắn tài khoản đó vào đội đối tác đã ký hợp tác ngoại tuyến.
@@ -28,8 +28,6 @@
 - Review chỉ có sau ca `completed`, mỗi ca một review. Điểm đội chỉ tính review không bị ẩn và phải đủ cỡ mẫu cấu hình mới mở tín hiệu chất lượng.
 - Điểm thấp không tự khóa tài khoản hoặc đội. Admin xem review/ca liên quan, ẩn spam với lý do, phát cảnh báo có audit rồi mới quyết định đình chỉ; hệ thống chỉ đưa ra khuyến nghị xem xét.
 - Push body không chứa tọa độ chính xác; log không được ghi JWT, OTP, số điện đầy đủ hay database URL có credential.
-- Câu ngoài phạm vi/chẩn đoán xe/khẩn cấp được xử lý trước Gemini; quota theo tài khoản không lưu nội dung chat. Prompt và reply không đi vào database hoặc audit log.
-- Phản hồi Gemini được kiểm lại trước khi trả về; output ngoài phạm vi hoặc chứa dữ liệu nhạy cảm bị thay bằng phản hồi local. Gemini key không đi vào Expo config/bundle.
 - Consent chỉ hợp lệ khi `terms_version` khớp phiên bản backend hiện hành; thay đổi điều khoản buộc xác nhận lại.
 - Push token gắn với UUID cài đặt app và chỉ được xóa bằng đúng user + token + installation. Notification không chứa tọa độ hay số liên hệ.
 - Receipt worker chỉ lưu ticket/status/error code, không lưu payload; `DeviceNotRegistered` chỉ vô hiệu device row đã nhận ticket và token mới đăng ký sẽ tạo binding khác.

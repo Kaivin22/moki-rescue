@@ -3,7 +3,6 @@ package com.danang.motorescue.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.danang.motorescue.config.AssistantProperties;
 import com.danang.motorescue.config.PushProperties;
 import com.danang.motorescue.model.ApiModels.PushDeviceRequest;
 import com.danang.motorescue.service.ActorService.Actor;
@@ -101,37 +100,6 @@ class AccountDatabaseIntegrationTest extends PostgisIntegrationTestSupport {
     void adminDeletionRequiresHandover() {
         assertThatThrownBy(() -> accounts.requestDeletion(actor("admin"))).isInstanceOfSatisfying(ApiException.class,
                 error -> assertThat(error.code()).isEqualTo("ADMIN_DELETION_REQUIRES_HANDOVER"));
-    }
-
-    @Test
-    void quotaIsIsolatedPerAccountAndCanReleaseFailedGeneration() {
-        Actor first = actor("customer");
-        Actor second = actor("customer");
-        var quota = new AssistantQuotaService(runtime,
-                new AssistantProperties(true, null, "test", null, 1, 2, 100));
-        var reservation = transactions.execute(status -> quota.reserve(first.id()));
-        assertThat(reservation.remainingToday()).isEqualTo(1);
-        assertThatThrownBy(() -> transactions.execute(status -> quota.reserve(first.id())))
-                .isInstanceOfSatisfying(ApiException.class,
-                        error -> assertThat(error.code()).isEqualTo("ASSISTANT_MINUTE_LIMIT"));
-        assertThat(transactions.execute(status -> quota.reserve(second.id())).remainingToday()).isEqualTo(1);
-        quota.release(reservation);
-        assertThat(transactions.execute(status -> quota.reserve(first.id())).remainingToday()).isEqualTo(1);
-    }
-
-    @Test
-    void quotaEnforcesRollingDayLimit() {
-        Actor customer = actor("customer");
-        owner.update("""
-                INSERT INTO public.assistant_usage_events(user_id, created_at)
-                VALUES (?, NOW() - INTERVAL '2 hours'), (?, NOW() - INTERVAL '3 hours')
-                """, customer.id(), customer.id());
-        var quota = new AssistantQuotaService(runtime,
-                new AssistantProperties(true, null, "test", null, 1, 2, 100));
-        assertThatThrownBy(() -> transactions.execute(status -> quota.reserve(customer.id())))
-                .isInstanceOfSatisfying(ApiException.class,
-                        error -> assertThat(error.code()).isEqualTo("ASSISTANT_DAILY_LIMIT"));
-        assertThat(owner.queryForObject("SELECT COUNT(*) FROM public.assistant_usage_events", Integer.class)).isEqualTo(2);
     }
 
     private Actor actor(String role) {

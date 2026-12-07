@@ -190,10 +190,6 @@ const ENGLISH_API_ERRORS: Record<string, string> = {
   ATTENTION_ALREADY_RESOLVED: 'This operational alert was already resolved.',
   FEEDBACK_REASON_REQUIRED: 'Choose a reason before requesting correction.',
   FEEDBACK_NOTE_REQUIRED: 'Add a short explanation for the selected reason.',
-  ASSISTANT_MINUTE_LIMIT: 'Assistant rate limit reached. Please wait a minute.',
-  ASSISTANT_DAILY_LIMIT: 'Daily assistant limit reached. Please try again tomorrow.',
-  ASSISTANT_NOT_CONFIGURED: 'The assistant is not configured.',
-  ASSISTANT_UNAVAILABLE: 'The assistant is temporarily unavailable.',
   API_RATE_LIMITED: 'Too many requests. Please wait and try again.',
   VALIDATION_ERROR: 'Check the information you entered and try again.',
   DATABASE_UNAVAILABLE: 'The service is temporarily unavailable. Please try again later.',
@@ -214,8 +210,6 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   NETWORK_ERROR: 'Không thể kết nối máy chủ. Kiểm tra kết nối mạng.',
   REQUEST_TIMEOUT: 'Máy chủ chưa phản hồi trong thời gian chờ.',
   ROUTING_UNAVAILABLE: 'Tạm thời không tính được tuyến đường cứu hộ. Vui lòng thử lại sau.',
-  ASSISTANT_UNAVAILABLE: 'Trợ lý đang tạm thời không sẵn sàng.',
-  ASSISTANT_NOT_CONFIGURED: 'Trợ lý chưa được cấu hình.',
 };
 
 function unavailableError(code: string, status?: number, outcomeUnknown = false) {

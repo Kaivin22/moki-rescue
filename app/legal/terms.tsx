@@ -38,10 +38,6 @@ const COPY = {
         'Chỉ khách của ca đã hoàn tất mới được đánh giá cứu hộ viên. Đánh giá có thể sửa hoặc xóa; nội dung spam, xúc phạm, tiết lộ dữ liệu cá nhân hoặc gian lận có thể bị ẩn.',
       ],
       [
-        'Trợ lý trong ứng dụng',
-        'ChatBox chỉ hỗ trợ cách dùng Moki Rescue và quy trình trong ứng dụng. Câu trả lời có thể không đầy đủ, không phải chẩn đoán kỹ thuật hay hướng dẫn tự sửa xe, và không thay thế cứu hộ viên hoặc 113/114/115. Không gửi OTP, số điện thoại, tọa độ chính xác hoặc dữ liệu cá nhân không cần thiết vào ChatBox.',
-      ],
-      [
         'Tạm ngừng',
         'Tài khoản hoặc đội có thể bị tạm ngừng khi nhận ca gian lận, spam, lạm dụng vị trí, nhận trùng, báo giá sai lệch hoặc vi phạm an toàn. Admin phải bàn giao quyền trước khi xóa tài khoản.',
       ],
@@ -75,10 +71,6 @@ const COPY = {
       [
         'Reviews',
         'Only the customer of a completed request may review the assigned provider. Reviews can be edited or deleted. Spam, abuse, personal data disclosure, or fraud may be hidden.',
-      ],
-      [
-        'In-app assistant',
-        'ChatBox only supports Moki Rescue app use and in-app processes. Replies may be incomplete, are not technical diagnosis or self-repair instructions, and do not replace a provider or 113/114/115. Do not send an OTP, phone number, exact coordinates, or unnecessary personal data to ChatBox.',
       ],
       [
         'Suspension',
