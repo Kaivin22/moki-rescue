@@ -1,0 +1,14 @@
+# Dispatch Benchmark Output (Reproducible Deterministic Run)
+# Command: cd backend && ./mvnw test -Dtest=DispatchSimulationTest
+# Class: backend/src/test/java/com/danang/motorescue/service/DispatchSimulationTest.java
+# Method: benchmarkFourStrategiesAcross500Requests()
+# Parameters: N=500, k=8, seed=20261202, delta=300s, w_E=11/17, w_W=3/17, w_R=3/17, T_w=7200s, N_r=10, threshold=3, detour=[1.15, 1.38], HanRiverBridge=+650m
+
+=== DISPATCH BENCHMARK (N=500, k=8, seed=20261202) ===
+Straight-line (Haversine)                    | meanETA= 113.7s | p95=229s | stdDev=34.25 | jain=0.7691 | min=21 | max=135 | maxSkip=73 | jobs=[21, 57, 92, 135, 43, 61, 29, 62]
+Greedy ETA                                   | meanETA= 108.5s | p95=212s | stdDev=31.48 | jain=0.7977 | min=29 | max=128 | maxSkip=72 | jobs=[44, 29, 128, 89, 44, 74, 31, 61]
+Multi-criteria (no anti-starvation)          | meanETA= 111.5s | p95=212s | stdDev=20.15 | jain=0.9058 | min=36 | max= 98 | maxSkip=21 | jobs=[44, 48, 98, 86, 53, 72, 36, 63]
+Proposed (multi-criteria + anti-starvation)  | meanETA= 205.7s | p95=384s | stdDev=15.12 | jain=0.9447 | min=40 | max= 78 | maxSkip= 7 | jobs=[78, 77, 75, 76, 40, 56, 41, 57]
+
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.danang.motorescue.service.DispatchSimulationTest
+[INFO] BUILD SUCCESS
